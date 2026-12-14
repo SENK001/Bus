@@ -59,8 +59,9 @@ settings.gradle           repositories (JitPack for WheelPicker)
   `v*` tags additionally build a signed release and publish `Bus_<tag>.apk` to GitHub Releases.
   Required secrets: `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
   `RELEASE_KEY_PASSWORD`.
-- Current lint baseline is **0 errors** (only warnings about newer library/SDK versions and one
-  `ObsoleteSdkInt` false positive for `mipmap-anydpi-v26`). Do not introduce new errors.
+- Current lint baseline is **0 errors** (only warnings about newer library/SDK versions; the
+  accepted `ObsoleteSdkInt` false positive for `mipmap-anydpi-v26` is suppressed in
+  `app/lint.xml`). Do not introduce new errors.
 - Do not commit `versionCode`/`versionName`, SDK-level or AGP/Gradle changes as part of unrelated
   work — those are deliberate release steps.
 
@@ -229,8 +230,8 @@ com.senk.bus
   `gradle.properties` keeps `android.disallowKotlinSourceSets=false` (experimental) until KSP
   supports AGP 9 built-in Kotlin natively.
 - Static version numbers; Chinese-only resources; JitPack-hosted `WheelPicker`.
-- Lint warnings for newer dependency/SDK versions and one `mipmap-anydpi-v26` false positive are
-  accepted.
+- Lint warnings for newer dependency/SDK versions are accepted; the `mipmap-anydpi-v26` false
+  positive is suppressed in `app/lint.xml`.
 
 ## Before Finishing a Change
 

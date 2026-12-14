@@ -303,8 +303,8 @@ base64 -w 0 release.jks        # Linux/macOS
 - **Kotlin + KSP 工具链**：Room 使用 KSP 处理。KSP 目前仍通过 Kotlin source-set DSL 注册生成
   源码，因此 `gradle.properties` 保留了实验性开关 `android.disallowKotlinSourceSets=false`；待 KSP
   原生支持 AGP 9 内置 Kotlin 后可移除。
-- **Lint**：构建 0 error，但存在依赖/SDK 版本偏旧的 warning，以及 `mipmap-anydpi-v26` 必需目录
-  导致的 `ObsoleteSdkInt` 误报。
+- **Lint**：构建 0 error，剩余 warning 均为依赖/SDK 版本偏旧；`mipmap-anydpi-v26` 必需目录导致
+  的 `ObsoleteSdkInt` 误报已在 `app/lint.xml` 中抑制。
 - **打包**：`versionCode`/`versionName` 为静态值（发版时手动上调）；App 仅中文（无翻译资源
   目录）；`WheelPicker` 依赖 JitPack。
 - **截图**：仓库中暂未提供截图。

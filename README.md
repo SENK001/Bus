@@ -327,8 +327,9 @@ and accepted for now:
   sources through the Kotlin source-set DSL, so `gradle.properties` sets the experimental
   `android.disallowKotlinSourceSets=false`; remove it once KSP supports AGP 9 built-in Kotlin without
   that flag.
-- **Lint**: build is clean (0 errors) but lint reports warnings for newer library/SDK versions and one
-  false-positive `ObsoleteSdkInt` for the required `mipmap-anydpi-v26` folder.
+- **Lint**: build is clean (0 errors); the remaining warnings are for newer library/SDK versions.
+  The accepted `ObsoleteSdkInt` false positive for the required `mipmap-anydpi-v26` folder is
+  suppressed in `app/lint.xml`.
 - **Packaging**: `versionCode`/`versionName` are static (bumped manually at release time); the app is
   Chinese-only (no translated resource folders); `WheelPicker` comes from JitPack.
 - **No screenshots** are stored in the repository yet.

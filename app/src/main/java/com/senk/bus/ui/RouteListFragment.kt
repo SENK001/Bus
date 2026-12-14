@@ -1,6 +1,5 @@
 package com.senk.bus.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -174,7 +173,7 @@ class RouteListFragment : Fragment() {
         val hostActivity = requireActivity()
         val currentRoutes = ArrayList(routes)
         if (currentRoutes.isEmpty()) {
-            currentAdapter.setNextTimes(emptyMap<Long, String>())
+            currentAdapter.setNextTimes(emptyMap())
             return
         }
         AppExecutors.diskIO {
@@ -202,10 +201,9 @@ class RouteListFragment : Fragment() {
                 success = false
             }
             if (success) {
-                val result = nextTimes
                 hostActivity.runOnUiThread {
                     if (isAdded) {
-                        adapter?.setNextTimes(result)
+                        adapter?.setNextTimes(nextTimes)
                     }
                 }
             }
@@ -364,6 +362,9 @@ class RouteListFragment : Fragment() {
     // ---------------------------------------------------------------------
 
     /** 导出为 Base64(JSON) 并复制到剪贴板。 */
+    // ClipboardManager.primaryClip 在 Kotlin 中是只读属性（setPrimaryClip 无对应可写 property），
+    // IDE 的 UsePropertyAccessSyntax 建议在此处是误报，编译验证过 primaryClip 不能赋值。
+    @Suppress("UsePropertyAccessSyntax")
     private fun exportData() {
         val appContext = requireContext().applicationContext
         val hostActivity = requireActivity()
@@ -419,8 +420,7 @@ class RouteListFragment : Fragment() {
             return
         }
         val failureMessage = getString(R.string.import_error)
-        var clipboardText: String? = null
-        try {
+        val clipboardText = try {
             val clipboard = requireContext().getSystemService(
                 Context.CLIPBOARD_SERVICE,
             ) as? ClipboardManager
@@ -438,26 +438,24 @@ class RouteListFragment : Fragment() {
                 showToast(failureMessage)
                 return
             }
-            clipboardText = text.toString().trim()
+            text.toString().trim()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to read clipboard for import", e)
             showToast(failureMessage)
             return
         }
-        // try/catch 中异常路径已提前返回，此处 clipboardText 必为已赋值的非空文本。
         if (clipboardText.isEmpty()) {
             showToast(failureMessage)
             return
         }
 
         importing = true
-        val base64 = clipboardText
         val appContext = requireContext().applicationContext
         val hostActivity = requireActivity()
         AppExecutors.diskIO {
             var stats: IntArray? = null
             try {
-                val parsed = RouteTransfer.parseImportBase64(base64)
+                val parsed = RouteTransfer.parseImportBase64(clipboardText)
                 stats = importIntoDatabase(AppDatabase.getInstance(appContext), parsed)
                 try {
                     BusWidgetProvider.notifyDataChanged(appContext)
@@ -501,29 +499,29 @@ class RouteListFragment : Fragment() {
             val knownRoutes = ArrayList(db.routeDao().getAllRoutesSync())
             var defaultAssigned = false
 
-            for (item in parsed.routes) {
-                val wantsDefault = item.isDefault && !defaultAssigned
+            for ((name, origin, destination, isFavorite, isDefault, departureTimes) in parsed.routes) {
+                val wantsDefault = isDefault && !defaultAssigned
 
                 val existing = findExistingRoute(
                     knownRoutes,
-                    item.name,
-                    item.origin,
-                    item.destination,
+                    name,
+                    origin,
+                    destination,
                 )
                 val route: Route
                 if (existing == null) {
                     route = Route()
-                    route.name = item.name
-                    route.origin = item.origin
-                    route.destination = item.destination
-                    route.isFavorite = item.isFavorite
+                    route.name = name
+                    route.origin = origin
+                    route.destination = destination
+                    route.isFavorite = isFavorite
                     route.isDefault = wantsDefault
                     route.id = db.routeDao().insert(route)
                     knownRoutes.add(route)
                 } else {
                     route = existing
                     var changed = false
-                    if (item.isFavorite && !route.isFavorite) {
+                    if (isFavorite && !route.isFavorite) {
                         route.isFavorite = true
                         changed = true
                     }
@@ -543,7 +541,7 @@ class RouteListFragment : Fragment() {
                 for (existingSchedule in db.scheduleDao().getSchedulesForRouteSync(route.id)) {
                     existingTimes.add(existingSchedule.departureTime)
                 }
-                for (departureTime in item.departureTimes) {
+                for (departureTime in departureTimes) {
                     if (!existingTimes.add(departureTime)) {
                         // 同一导入数据内重复、或数据库已存在该时间：跳过，保证幂等。
                         continue

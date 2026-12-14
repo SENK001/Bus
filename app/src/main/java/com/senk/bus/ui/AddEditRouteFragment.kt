@@ -80,7 +80,7 @@ class AddEditRouteFragment : Fragment() {
                 }
                 val route = loadedRoute ?: return@diskIO
                 hostActivity.runOnUiThread {
-                    if (!isAdded() || getView() == null) {
+                    if (!isAdded || this.view == null) {
                         return@runOnUiThread
                     }
                     if (!viewModel.initializedFromDatabase) {
@@ -162,7 +162,7 @@ class AddEditRouteFragment : Fragment() {
                 }
                 val saved = success
                 hostActivity.runOnUiThread {
-                    if (!isAdded() || getView() == null) {
+                    if (!isAdded || this.view == null) {
                         return@runOnUiThread
                     }
                     if (saved) {

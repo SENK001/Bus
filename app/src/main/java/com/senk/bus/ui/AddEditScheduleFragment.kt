@@ -12,7 +12,6 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.appbar.MaterialToolbar
-import com.itheima.wheelpicker.WheelPicker
 import com.senk.bus.R
 import com.senk.bus.data.AppDatabase
 import com.senk.bus.data.AppExecutors
@@ -57,8 +56,8 @@ class AddEditScheduleFragment : Fragment() {
         toolbar.setNavigationOnClickListener { navigateBack() }
 
         timePicker = WheelTimePicker(
-            view.findViewById<WheelPicker>(R.id.wheel_hour),
-            view.findViewById<WheelPicker>(R.id.wheel_minute),
+            view.findViewById(R.id.wheel_hour),
+            view.findViewById(R.id.wheel_minute),
             requireContext(),
         )
 
@@ -86,7 +85,7 @@ class AddEditScheduleFragment : Fragment() {
                 val hour = minutesOfDay / 60
                 val minute = minutesOfDay % 60
                 hostActivity.runOnUiThread {
-                    if (!isAdded() || getView() == null || timePickerTouched) {
+                    if (!isAdded || this.view == null || timePickerTouched) {
                         return@runOnUiThread
                     }
                     timePicker.setTime(hour, minute)
@@ -144,7 +143,7 @@ class AddEditScheduleFragment : Fragment() {
                 }
                 val saved = success
                 hostActivity.runOnUiThread {
-                    if (!isAdded() || getView() == null) {
+                    if (!isAdded || this.view == null) {
                         return@runOnUiThread
                     }
                     if (saved) {

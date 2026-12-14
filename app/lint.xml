@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        Adaptive launcher icons must live in a -v26 (or newer) resource folder: AAPT rejects
+        <adaptive-icon> XML placed directly in mipmap-anydpi ("resource mipmap/ic_launcher not
+        found"). Lint's ObsoleteSdkInt hint to merge the folder is therefore a false positive for
+        adaptive icons, so suppress it for this folder only.
+    -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

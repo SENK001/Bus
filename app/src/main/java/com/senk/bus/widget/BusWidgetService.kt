@@ -21,7 +21,7 @@ class BusWidgetService : RemoteViewsService() {
     }
 
     private class BusRemoteViewsFactory(private val context: Context) :
-        RemoteViewsService.RemoteViewsFactory {
+        RemoteViewsFactory {
 
         private var routes: List<Route>? = null
         private var schedulesByRoute: Map<Long, List<Schedule>>? = null
@@ -68,7 +68,7 @@ class BusWidgetService : RemoteViewsService() {
             views.setTextViewText(R.id.item_route_name, route.name)
             views.setTextViewText(
                 R.id.item_route_desc,
-                route.origin + " → " + route.destination,
+                "${route.origin} → ${route.destination}",
             )
 
             // null 表示该路线没有任何有效班次。

@@ -36,8 +36,7 @@ class ScheduleAdapter : RecyclerView.Adapter<ScheduleAdapter.ViewHolder>() {
         val incoming: List<Schedule> = newSchedules ?: emptyList()
         val previous = schedules
         val previousNextId = nextScheduleId
-        val incomingNextId = newNextScheduleId
-        if (previous === incoming && previousNextId == incomingNextId) {
+        if (previous === incoming && previousNextId == newNextScheduleId) {
             return
         }
         val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
@@ -57,12 +56,12 @@ class ScheduleAdapter : RecyclerView.Adapter<ScheduleAdapter.ViewHolder>() {
                 val oldItem = previous[oldPosition]
                 val newItem = incoming[newPosition]
                 val badgeUnchanged = (oldItem.id == previousNextId) ==
-                    (newItem.id == incomingNextId)
+                    (newItem.id == newNextScheduleId)
                 return badgeUnchanged && oldItem.departureTime == newItem.departureTime
             }
         })
         schedules = incoming
-        nextScheduleId = incomingNextId
+        nextScheduleId = newNextScheduleId
         diff.dispatchUpdatesTo(this)
     }
 

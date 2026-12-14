@@ -22,7 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
-import com.itheima.wheelpicker.WheelPicker
 import com.senk.bus.R
 import com.senk.bus.data.AppDatabase
 import com.senk.bus.data.AppExecutors
@@ -68,8 +67,8 @@ class ScheduleListFragment : Fragment() {
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         val recyclerView = view.findViewById<RecyclerView>(R.id.schedule_recycler_view)
         this.recyclerView = recyclerView
-        banner = view.findViewById<TextView>(R.id.next_departure_banner)
-        emptyView = view.findViewById<TextView>(R.id.tv_empty_schedules)
+        banner = view.findViewById(R.id.next_departure_banner)
+        emptyView = view.findViewById(R.id.tv_empty_schedules)
 
         toolbar.setNavigationOnClickListener { navigateBack() }
 
@@ -80,10 +79,7 @@ class ScheduleListFragment : Fragment() {
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 if (menuItem.itemId == R.id.action_add_schedule) {
-                    val parent = queryParent()
-                    if (parent != null) {
-                        parent.navigateToAddSchedule(routeId)
-                    }
+                    queryParent()?.navigateToAddSchedule(routeId)
                     return true
                 }
                 return false
@@ -136,11 +132,10 @@ class ScheduleListFragment : Fragment() {
      * 统一使用 [NextDeparture]，不再各自实现 diffMinutes。
      */
     private fun renderSchedules() {
-        if (!isAdded() || getView() == null) {
+        if (!isAdded || view == null) {
             return
         }
         val adapter = adapter ?: return
-        val banner = banner ?: return
         val recyclerView = recyclerView ?: return
         val emptyView = emptyView ?: return
         val now = NextDeparture.nowHHmm()
@@ -180,7 +175,7 @@ class ScheduleListFragment : Fragment() {
     }
 
     private fun showEditDialog(schedule: Schedule) {
-        if (!isAdded()) {
+        if (!isAdded) {
             return
         }
         val scheduleId = schedule.id
@@ -188,8 +183,8 @@ class ScheduleListFragment : Fragment() {
             .inflate(R.layout.dialog_edit_schedule, null)
 
         val timePicker = WheelTimePicker(
-            dialogView.findViewById<WheelPicker>(R.id.wheel_hour),
-            dialogView.findViewById<WheelPicker>(R.id.wheel_minute),
+            dialogView.findViewById(R.id.wheel_hour),
+            dialogView.findViewById(R.id.wheel_minute),
             requireContext(),
         )
 
@@ -213,10 +208,7 @@ class ScheduleListFragment : Fragment() {
         val dialog = AlertDialog.Builder(requireContext())
             .setView(dialogView)
             .create()
-        val window = dialog.window
-        if (window != null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent)
-        }
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val saveButton = dialogView.findViewById<View>(R.id.btn_save)
         val saveInFlight = booleanArrayOf(false)
@@ -280,7 +272,7 @@ class ScheduleListFragment : Fragment() {
             val updated = success
             hostActivity.runOnUiThread {
                 if (updated) {
-                    if (isAdded()) {
+                    if (isAdded) {
                         Toast.makeText(appContext, successMessage, Toast.LENGTH_SHORT).show()
                     }
                     if (dialog.isShowing) {
@@ -289,7 +281,7 @@ class ScheduleListFragment : Fragment() {
                 } else {
                     saveInFlight[0] = false
                     saveButton.isEnabled = true
-                    if (isAdded()) {
+                    if (isAdded) {
                         Toast.makeText(appContext, failureMessage, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -318,7 +310,7 @@ class ScheduleListFragment : Fragment() {
             }
             val deleted = success
             hostActivity.runOnUiThread {
-                if (!isAdded()) {
+                if (!isAdded) {
                     return@runOnUiThread
                 }
                 if (deleted) {
