@@ -84,22 +84,23 @@ jobs:
       # disk on the runner. app/build.gradle reads RELEASE_KEYSTORE_FILE from the environment.
       - name: Decode release keystore
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${RELEASE_KEYSTORE_BASE64:-}" ]; then
-            echo "::error::Repository secret RELEASE_KEYSTORE_BASE64 is not set."
+          if [ -z "${SIGNING_KEY:-}" ]; then
+            echo "::error::Repository secret SIGNING_KEY is not set."
             exit 1
           fi
           keystore_path="${RUNNER_TEMP}/release.keystore"
-          printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+          printf '%s' "${SIGNING_KEY}" | base64 --decode > "${keystore_path}"
           echo "RELEASE_KEYSTORE_FILE=${keystore_path}" >> "${GITHUB_ENV}"
 
       - name: Build signed release APK
         env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          # Repository secrets use their historical names; these env vars match app/build.gradle.
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Rename APK for the release

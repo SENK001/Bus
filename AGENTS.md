@@ -58,8 +58,7 @@ settings.gradle           repositories (JitPack for WheelPicker)
   `RELEASE_KEYSTORE_FILE` the release build stays unsigned.
 - CI (`.github/workflows/android.yml`): `main` pushes/PRs run `assembleDebug test lintDebug`;
   `v*` tags additionally build a signed release and publish `Bus_<tag>.apk` to GitHub Releases.
-  Required secrets: `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
-  `RELEASE_KEY_PASSWORD`.
+  Required secrets: `SIGNING_KEY`, `KEY_STORE_PASSWORD`, `ALIAS`, `KEY_PASSWORD`.
 - Current lint baseline is **0 errors** (only warnings about newer library/SDK versions; the
   accepted `ObsoleteSdkInt` false positive for `mipmap-anydpi-v26` is suppressed in
   `app/lint.xml`). Do not introduce new errors.

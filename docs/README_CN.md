@@ -336,12 +336,12 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 
 发布 job 需要的仓库 secrets：
 
-| Secret                    | 用途                                  |
-|---------------------------|-------------------------------------|
-| `RELEASE_KEYSTORE_BASE64` | Base64 编码的 release keystore（`.jks`） |
-| `RELEASE_STORE_PASSWORD`  | keystore 密码                         |
-| `RELEASE_KEY_ALIAS`       | keystore 中的 key alias               |
-| `RELEASE_KEY_PASSWORD`    | key 密码                              |
+| Secret               | 用途                                  |
+|----------------------|-------------------------------------|
+| `SIGNING_KEY`        | Base64 编码的 release keystore（`.jks`） |
+| `KEY_STORE_PASSWORD` | keystore 密码                         |
+| `ALIAS`              | keystore 中的 key alias               |
+| `KEY_PASSWORD`       | key 密码                              |
 
 生成 keystore secret：
 

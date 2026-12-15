@@ -369,12 +369,12 @@ contains a valid `routes` array and ignores the field. Bump the version when the
 
 Repository secrets required by the release job:
 
-| Secret                    | Purpose                                  |
-|---------------------------|------------------------------------------|
-| `RELEASE_KEYSTORE_BASE64` | Base64-encoded release keystore (`.jks`) |
-| `RELEASE_STORE_PASSWORD`  | Keystore password                        |
-| `RELEASE_KEY_ALIAS`       | Key alias inside the keystore            |
-| `RELEASE_KEY_PASSWORD`    | Key password                             |
+| Secret               | Purpose                                  |
+|----------------------|------------------------------------------|
+| `SIGNING_KEY`        | Base64-encoded release keystore (`.jks`) |
+| `KEY_STORE_PASSWORD` | Keystore password                        |
+| `ALIAS`              | Key alias inside the keystore            |
+| `KEY_PASSWORD`       | Key password                             |
 
 Creating the keystore secret:
 
