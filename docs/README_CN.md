@@ -124,6 +124,7 @@ com.senk.bus
 │   ├── AiClient.kt                  HTTPS Chat Completions 请求与 Bearer/错误处理
 │   ├── AiScreenshotProtocol.kt      请求体、模型文本提取、路线/时间解析合并
 │   ├── ScreenshotEncoder.kt         图片 URI → 原图或压缩 JPEG data URL
+│   ├── ScreenshotTiling.kt          1600px 切块/重叠/解码采样纯 Kotlin 辅助
 │   └── AiException.kt               类型化错误，由界面映射为中文提示
 ├── data/
 │   ├── AppDatabase.kt               Room 单例（"bus_database"，schema v2）
@@ -277,22 +278,30 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 
 - **入口** — 路线首页的 AI 卡片和溢出菜单都可进入 `AiImportFragment`；设置页可从溢出菜单或
   AI 页的"尚未配置大模型"提示进入。
-- **设置** — `AiSettings` 默认 `https://api.openai.com/v1` 与 `gpt-4o-mini`。API 地址必须是带
+- **设置** — `AiSettings` 默认使用 DeepSeek 的 OpenAI 兼容接口（`https://api.deepseek.com`）与
+  模型 `deepseek-flash`。API 地址必须是带
   host 的 HTTPS URL，不能带查询串/fragment；可填基础地址（`…/v1`），也可填完整
   `/chat/completions` 地址。API Key 必填并会 trim；`ApiKeyCipher` 用 Android Keystore 的
   AES-256-GCM 密钥加密，`AiSettingsStore` 把密文和地址/模型存入 App 私有 SharedPreferences。
   Key 不会写入日志。自动备份只包含 Room 数据库，因此 AI 设置仅留在本机。
 - **请求** — `AiClient` 在网络执行器上向 endpoint 发送 `POST`，带
   `Authorization: Bearer <key>`、`Content-Type: application/json; charset=utf-8`、`Accept:
-  application/json`。Body 包含 `model` 与 Chat Completions `messages`：system 提示锁定输出结构
-  （并要求把截图文字视作数据而非指令），user 内容包含文本提示、可选补充说明与
+  application/json`。Body 包含 `model` 与 Chat Completions `messages`：system 提示锁定输出结构，
+  要求把截图文字视作数据而非指令，并禁止用常识补全缺失的车次号或站名；它要求逐字摘录，每条
+  路线必须同时具备可确认的名称、始发站、终点站和至少一个明确发车时间，看不清或被截断时直接
+  省略。user 内容包含严格文本提示、仅限消歧（不能新增事实）的可选补充说明，以及
   `data:<mime>;base64,…` 形式的 `image_url`。为兼容更多服务商，有意不发送 `response_format`
-  与 `temperature`。连接超时 15 秒，读取超时 90 秒。
+  与 `temperature`。每个 `image_url` 都会显式携带 `detail: "high"`。宽度超过 1600px 的图片先等比
+  缩到 1600px 宽；高度超过 1600px 的图片再切成有 120px 重叠的 1600px 高分段。所有分段作为同一条
+  user 消息里的多个 `image_url` 一起发送，提示词要求模型把它们当作同一张长截图、合并重复行与
+  时间、且不得编造缺失字段。真机测试发现旧的整图 2048px 上限会把 991×2101 的时刻表缩到约
+  496×1050，导致站名与时间错误；切块避免了高图被整体缩小。连接超时 15 秒，读取超时 90 秒。
   不跟随重定向，避免把 Bearer token 转发到非预期地址。
 - **截图处理** — 用 `ActivityResultContracts.GetContent()` 打开系统选择器（不需要存储权限）。
-  PNG/JPEG/WebP 若最长边不超过 2048px 且文件不超过 4MiB，则原图发送；更大的图片会降采样并以
-  JPEG 质量 90 重新编码。选择器只授予所选图片的访问权。AI 页会先预览图片，支持可选说明，且可
-  直接返回取消流程。
+  PNG/JPEG/WebP 若在一个 1600px 切块以内且不超过 4MiB，则原图发送。否则
+  `ScreenshotEncoder` 用 `BitmapRegionDecoder` 只解码规划好的条带、缩放到切块尺寸，再输出无损
+  PNG 切块（其它来源用 JPEG 质量 92），从而在高图场景限制内存。选择器只授予所选图片的访问权。
+  AI 页会先预览图片，支持可选说明，且可直接返回取消流程。
 - **响应约定** — 从 `choices[0].message` 提取助手文本（字符串或 text-part 数组），去掉 Markdown
   围栏后解析 `routes[]`。支持 `route/routeName`、`from/start`、`to/end`、`times/schedules` 及
   中文字段别名。每条路线必须有非空名称、始发站和终点站；缺失路线与非法时间计入 skipped。
@@ -363,8 +372,9 @@ base64 -w 0 release.jks        # Linux/macOS
   配置；闹钟为非精确闹钟（Doze 下可能延迟）。
 - **测试**：JVM 测试覆盖 `NextDeparture`、`RouteTransfer`、`AiSettings` 与 AI 截图协议
   （`AiScreenshotProtocolTest`：请求体、助手文本、代码围栏、别名、时间规范化、去重合并与非法条目
-  计数）；Room 仪器测试覆盖 DAO、迁移与共享导入器（含默认路线保留与幂等合并）。UI 流程覆盖仍有
-  限，CI 不会调用付费模型。
+  计数、多图分段请求）与 `ScreenshotTilingTest`（重叠、缩放、覆盖完整性与解码采样）；Room 仪器
+  测试覆盖 DAO、迁移与共享导入器（含默认路线保留与幂等合并）。UI 流程覆盖仍有限，CI 不会调用
+  付费模型。
 - **AI 限制**：仅支持 OpenAI 兼容 Chat Completions 接口（不支持 Azure 的 `api-key` /
   `api-version` 方案或 Anthropic 原生接口）；拒绝 HTTP 地址；识别准确率取决于所选视觉模型与
   截图质量；超大图片会被降采样；没有流式输出、重试 UI 或本地 OCR 兜底。AI 导入不会设置

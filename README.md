@@ -137,6 +137,7 @@ com.senk.bus
 │   ├── AiClient.kt                  HTTPS Chat Completions request + HTTP/Bearer handling
 │   ├── AiScreenshotProtocol.kt      request payload, assistant-content parsing, route/time merge
 │   ├── ScreenshotEncoder.kt         picker URI → original or downsampled JPEG data URL
+│   ├── ScreenshotTiling.kt          pure 1600px tile plan / overlap / decode-sample helper
 │   └── AiException.kt               typed failures mapped to localized UI messages
 ├── data/
 │   ├── AppDatabase.kt               Room singleton ("bus_database", schema v2)
@@ -300,7 +301,8 @@ contains a valid `routes` array and ignores the field. Bump the version when the
 
 - **Entry points** — the route-list hero card and overflow menu open `AiImportFragment`; settings
   are available from the overflow menu and from the "not configured" notice on the AI screen.
-- **Settings** — `AiSettings` defaults to `https://api.openai.com/v1` and `gpt-4o-mini`. The base URL
+- **Settings** — `AiSettings` defaults to DeepSeek's OpenAI-compatible endpoint
+  (`https://api.deepseek.com`) and model `deepseek-flash`. The base URL
   must be an HTTPS URL with a host and no query/fragment; either a base (`…/v1`) or a complete
   `/chat/completions` URL is accepted. The API key is required, trimmed and encrypted by
   `ApiKeyCipher` using an Android Keystore AES-256-GCM key. `AiSettingsStore` stores the ciphertext
@@ -309,16 +311,28 @@ contains a valid `routes` array and ignores the field. Bump the version when the
 - **Request** — `AiClient` sends `POST <endpoint>` on the network executor with
   `Authorization: Bearer <key>`, `Content-Type: application/json; charset=utf-8` and `Accept:
   application/json`. The JSON body has `model` plus Chat Completions `messages`: a system prompt that
-  locks the output schema (and tells the model to treat screenshot text as data, not instructions)
-  and a user message containing a text prompt, optional user context, and a `data:<mime>;base64,…`
-  `image_url`. `response_format` and `temperature` are intentionally omitted for wider provider
-  compatibility. Connect timeout is 15 s and read timeout is 90 s.
+  locks the output schema, treats screenshot text as data rather than instructions, and forbids
+  using world knowledge to fill missing train numbers or station names. The prompt requires verbatim
+  transcription, complete name/origin/destination plus at least one visible departure time per
+  route, and omission when the screenshot is unclear or cut off. The user message contains a strict
+  text prompt, optional context that is explicitly limited to disambiguation (never a source of new
+  facts), and a `data:<mime>;base64,…` `image_url`. `response_format` and `temperature` are
+  intentionally omitted for wider provider compatibility. Connect timeout is 15 s and read timeout
+  is 90 s. Each `image_url` explicitly requests `detail: "high"`. Images wider than 1600 px are
+  scaled to that width; images taller than 1600 px are split into overlapping 1600 px-tall tiles
+  (120 px overlap). All tiles are sent as separate `image_url` blocks in the same user message, and
+  the prompt tells the model to treat them as one long screenshot, merge duplicate rows/times, and
+  never invent missing fields. Real-device testing showed the old whole-image 2048 px cap halved a
+  991×2101 timetable screenshot to about 496×1050 and caused wrong station names and departure
+  times; tiling avoids that loss for tall screenshots.
   Redirects are not followed, so the Bearer token is never forwarded to an unexpected URL.
 - **Screenshot handling** — `ActivityResultContracts.GetContent()` opens the system picker (no
-  storage permission). PNG/JPEG/WebP images up to 2048 px on the longest side and 4 MiB are sent
-  unchanged; larger images are downsampled and re-encoded as JPEG at quality 90. The picker itself
-  grants access only to the selected image. The AI screen previews it before parsing, allows an
-  optional note, and keeps the flow cancellable by navigating back.
+  storage permission). PNG/JPEG/WebP images within one 1600 px tile and 4 MiB are sent unchanged.
+  Otherwise [ScreenshotEncoder] uses `BitmapRegionDecoder` to read each planned band only, scales it
+  to the tile size, and encodes PNG tiles losslessly (or JPEG at quality 92 for other sources).
+  This keeps memory bounded for very tall screenshots. The picker itself grants access only to the
+  selected image. The AI screen previews it before parsing, allows an optional note, and keeps the
+  flow cancellable by navigating back.
 - **Response contract** — the assistant message content is extracted from `choices[0].message`
   (string or text-part array), Markdown fences are stripped, and `routes[]` is parsed. Supported
   aliases include `route/routeName`, `from/start`, `to/end`, `times/schedules` and Chinese field
@@ -400,13 +414,16 @@ and accepted for now:
   in Doze.
 - **Testing**: JVM tests cover `NextDeparture`, `RouteTransfer`, `AiSettings` and the AI screenshot
   protocol (`AiScreenshotProtocolTest`: payload, assistant content, code fences, aliases, time
-  normalization, dedupe/merge and invalid-entry counting). Room instrumented tests cover DAO,
-  migration and shared importer behavior (including default preservation and idempotent merge).
-  UI-flow coverage is still limited, and CI does not call a paid model.
+  normalization, dedupe/merge, invalid-entry counting and segmented image payloads), plus
+  `ScreenshotTilingTest` for overlap, scaling, coverage and decode-sample calculations. Room
+  instrumented tests cover DAO, migration and shared importer behavior (including default
+  preservation and idempotent merge). UI-flow coverage is still limited, and CI does not call a paid
+  model.
 - **AI limitations**: only OpenAI-compatible Chat Completions endpoints are supported (not Azure's
   `api-key`/`api-version` scheme or Anthropic's native API); HTTP endpoints are rejected; accuracy
-  depends on the selected vision model and screenshot quality; very large images are downsampled;
-  there is no streaming, retry UI or local OCR fallback. AI import never sets favorites/defaults.
+  depends on the selected vision model and screenshot quality; very wide images are scaled to
+  1600 px and tall screenshots are tiled with overlap; there is no streaming, retry UI or local OCR
+  fallback. AI import never sets favorites/defaults.
 - **Kotlin + KSP toolchain**: Room is processed with KSP. KSP currently registers its generated
   sources through the Kotlin source-set DSL, so `gradle.properties` sets the experimental
   `android.disallowKotlinSourceSets=false`; remove it once KSP supports AGP 9 built-in Kotlin without

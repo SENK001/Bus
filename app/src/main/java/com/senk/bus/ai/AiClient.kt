@@ -18,12 +18,15 @@ class AiClient {
 
     fun analyze(
         settings: AiSettings,
-        imageDataUrl: String,
+        imageDataUrls: List<String>,
         additionalContext: String?,
     ): RouteTransferParseResult {
         val normalized = settings.normalized()
         if (!normalized.isComplete()) {
             throw AiException(AiException.Kind.MISSING_SETTINGS)
+        }
+        if (imageDataUrls.isEmpty()) {
+            throw AiException(AiException.Kind.IMAGE_UNREADABLE)
         }
         val endpoint = try {
             URL(normalized.endpoint())
@@ -32,7 +35,7 @@ class AiClient {
         }
         val requestBody = AiScreenshotProtocol.buildRequestBody(
             normalized,
-            imageDataUrl,
+            imageDataUrls,
             additionalContext,
         )
         val connection = try {

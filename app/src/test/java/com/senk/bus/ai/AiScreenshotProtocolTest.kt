@@ -41,6 +41,71 @@ class AiScreenshotProtocolTest {
             "data:image/png;base64,AAAA",
             userContent.getJSONObject(1).getJSONObject("image_url").getString("url"),
         )
+        assertEquals(
+            "high",
+            userContent.getJSONObject(1).getJSONObject("image_url").getString("detail"),
+        )
+    }
+
+    @Test
+    fun buildRequestBody_includesAllSegmentedImagesWithHighDetail() {
+        val body = JSONObject(
+            AiScreenshotProtocol.buildRequestBody(
+                settings,
+                listOf(
+                    "data:image/jpeg;base64,AAAA",
+                    "data:image/jpeg;base64,BBBB",
+                ),
+                null,
+            ),
+        )
+        val userContent = body.getJSONArray("messages")
+            .getJSONObject(1)
+            .getJSONArray("content")
+
+        assertEquals(3, userContent.length())
+        val prompt = userContent.getJSONObject(0).getString("text")
+        assertTrue(prompt.contains("2 个分段图片"))
+        assertTrue(prompt.contains("从上到下的顺序"))
+        assertTrue(prompt.contains("相邻分段可能包含重叠的行或时间"))
+        assertTrue(prompt.contains("重复出现的线路或时间只保留一次"))
+
+        val first = userContent.getJSONObject(1).getJSONObject("image_url")
+        val second = userContent.getJSONObject(2).getJSONObject("image_url")
+        assertEquals("data:image/jpeg;base64,AAAA", first.getString("url"))
+        assertEquals("data:image/jpeg;base64,BBBB", second.getString("url"))
+        assertEquals("high", first.getString("detail"))
+        assertEquals("high", second.getString("detail"))
+    }
+
+    @Test
+    fun prompt_forbidsInventingAndRequiresVerbatimScreenshotEvidence() {
+        val body = JSONObject(
+            AiScreenshotProtocol.buildRequestBody(
+                settings,
+                "data:image/png;base64,AAAA",
+                "这可能是机场快线",
+            ),
+        )
+        val messages = body.getJSONArray("messages")
+        val systemPrompt = messages.getJSONObject(0).getString("content")
+        val userPrompt = messages.getJSONObject(1)
+            .getJSONArray("content")
+            .getJSONObject(0)
+            .getString("text")
+
+        assertTrue(systemPrompt.contains("严禁使用常识"))
+        assertTrue(systemPrompt.contains("不得根据车次号推断线路或始发终到站"))
+        assertTrue(systemPrompt.contains("原样抄录"))
+        assertTrue(systemPrompt.contains("截图没有显示对应列或无法确认时，不要输出该线路"))
+        assertTrue(systemPrompt.contains("至少有一个明确时间"))
+        assertTrue(systemPrompt.contains("输出前逐条自查"))
+        assertFalse(systemPrompt.contains("如果只有起终点，可用"))
+
+        assertTrue(userPrompt.contains("只逐字摘录截图中可确认的"))
+        assertTrue(userPrompt.contains("禁止用常识补全站名、车次或班次"))
+        assertTrue(userPrompt.contains("仅用于消歧"))
+        assertTrue(userPrompt.contains("不能作为新增车次、站点名或发车时间的依据"))
     }
 
     @Test

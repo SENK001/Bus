@@ -96,6 +96,7 @@ com.senk.bus
 │   ├── AiClient.kt               HTTPS Chat Completions request (run on networkIO)
 │   ├── AiScreenshotProtocol.kt   pure request payload + response/route/time parsing
 │   ├── ScreenshotEncoder.kt      picker URI → original or resized JPEG data URL
+│   ├── ScreenshotTiling.kt       pure 1600px tile plan / overlap / decode-sample helper
 │   └── AiException.kt            typed errors mapped to Chinese strings by the UI
 ├── data/
 │   ├── AppDatabase.kt      Room singleton ("bus_database", version 2, exportSchema = true)
@@ -179,6 +180,17 @@ com.senk.bus
   allow cleartext HTTP or send keys over HTTP. `response_format` and `temperature` are deliberately
   omitted from the request for provider compatibility; do not add them without a fallback plan.
   HTTP redirects are disabled so the Bearer token is not forwarded to another target.
+- Do not reintroduce a whole-image downscale cap for tall screenshots. On a real 991×2101 timetable
+  screenshot the old 2048 cap forced `inSampleSize=2` (about 496×1050), causing wrong station names
+  and departure times. Use `ScreenshotTiling.plan`: scale wide images to 1600 px, split taller
+  images into overlapping 1600 px tiles (120 px overlap), decode only each band via
+  `BitmapRegionDecoder`, and send all tiles as `image_url` blocks in one request with `detail=high`.
+  Keep the segmented-image prompt and its tests; the parser deduplicates repeated routes/times.
+- The AI prompt must stay evidence-only: no world-knowledge completion, verbatim train/route and
+  station names, complete name/origin/destination plus at least one visible departure time per
+  route, and omission when uncertain. Optional user context is disambiguation-only. If you change
+  the prompt, update the assertions in `AiScreenshotProtocolTest` that lock these anti-fabrication
+  constraints.
 - The API key is stored only as Keystore-encrypted ciphertext by `AiSettingsStore`; never put it in
   plain SharedPreferences, logs, toasts, request previews or docs. No logging of Authorization
   headers, base64 screenshots or full provider responses.
@@ -267,6 +279,9 @@ com.senk.bus
 - `app/src/test/java/com/senk/bus/ai/AiSettingsTest.kt` and `AiScreenshotProtocolTest.kt` — JVM
   tests for settings validation/endpoint resolution, request payload shape, assistant text
   extraction, code fences, field/time normalization, route merging and skipped-entry counting.
+- `app/src/test/java/com/senk/bus/ai/ScreenshotTilingTest.kt` — covers overlap, width scaling,
+  full-height coverage and decode sample sizes for tall screenshots; `AiScreenshotProtocolTest`
+  also locks the multi-image request shape.
 - `app/src/androidTest/java/com/senk/bus/data/AppDatabaseDaoTest.kt` and
   `AppDatabaseMigrationTest.kt` cover DAO constraints/defaults and the 1→2 migration;
   `RouteImporterTest.kt` covers default preservation and idempotent merging. Migration tests read

@@ -240,7 +240,7 @@ class AiImportFragment : Fragment() {
             var failure: AiException? = null
             try {
                 val encoded = ScreenshotEncoder.encode(appContext, uri)
-                parsed = AiClient().analyze(currentSettings, encoded.dataUrl, note)
+                parsed = AiClient().analyze(currentSettings, encoded.imageDataUrls, note)
             } catch (e: AiException) {
                 failure = e
             } catch (e: Exception) {
