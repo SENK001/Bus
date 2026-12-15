@@ -27,8 +27,8 @@ import com.senk.bus.R
 import com.senk.bus.data.AppDatabase
 import com.senk.bus.data.AppExecutors
 import com.senk.bus.data.NextDeparture
+import com.senk.bus.data.RouteImporter
 import com.senk.bus.data.RouteTransfer
-import com.senk.bus.data.RouteTransferParseResult
 import com.senk.bus.data.entity.Route
 import com.senk.bus.data.entity.Schedule
 import com.senk.bus.ui.adapter.RouteAdapter
@@ -63,7 +63,17 @@ class RouteListFragment : Fragment() {
 
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         val recyclerView = view.findViewById<RecyclerView>(R.id.route_recycler_view)
-        val tvEmpty = view.findViewById<TextView>(R.id.tv_empty)
+        val emptyView = view.findViewById<View>(R.id.empty_state)
+        val tvRouteCount = view.findViewById<TextView>(R.id.tv_route_count)
+        val btnEmptyAdd = view.findViewById<View>(R.id.btn_empty_add_route)
+        val cardAiImport = view.findViewById<View>(R.id.card_ai_import)
+
+        btnEmptyAdd.setOnClickListener {
+            queryParent()?.navigateToAddRoute()
+        }
+        cardAiImport.setOnClickListener {
+            queryParent()?.navigateToAiImport()
+        }
 
         toolbar.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
@@ -84,6 +94,16 @@ class RouteListFragment : Fragment() {
 
                     R.id.action_import -> {
                         importData()
+                        true
+                    }
+
+                    R.id.action_ai_import -> {
+                        queryParent()?.navigateToAiImport()
+                        true
+                    }
+
+                    R.id.action_settings -> {
+                        queryParent()?.navigateToSettings()
                         true
                     }
 
@@ -109,7 +129,8 @@ class RouteListFragment : Fragment() {
             .observe(viewLifecycleOwner) { list ->
                 routes = list
                 routeAdapter.setRoutes(routes)
-                tvEmpty.visibility = if (routes.isEmpty()) View.VISIBLE else View.GONE
+                tvRouteCount.text = getString(R.string.route_count_format, routes.size)
+                emptyView.visibility = if (routes.isEmpty()) View.VISIBLE else View.GONE
                 recyclerView.visibility = if (routes.isEmpty()) View.GONE else View.VISIBLE
                 loadNextTimes()
             }
@@ -456,7 +477,12 @@ class RouteListFragment : Fragment() {
             var stats: IntArray? = null
             try {
                 val parsed = RouteTransfer.parseImportBase64(clipboardText)
-                stats = importIntoDatabase(AppDatabase.getInstance(appContext), parsed)
+                stats = RouteImporter.import(
+                    AppDatabase.getInstance(appContext),
+                    parsed.routes,
+                    parsed.skippedEntries,
+                    replaceDefaults = true,
+                )
                 try {
                     BusWidgetProvider.notifyDataChanged(appContext)
                 } catch (e: Exception) {
@@ -481,94 +507,6 @@ class RouteListFragment : Fragment() {
                 }
             }
         }
-    }
-
-    /**
-     * 在单个事务内写入导入数据。
-     *
-     * @return [0] = 成功处理的路线数, [1] = 跳过的无效数据条数
-     */
-    private fun importIntoDatabase(
-        db: AppDatabase,
-        parsed: RouteTransferParseResult,
-    ): IntArray {
-        val stats = intArrayOf(0, parsed.skippedEntries)
-        db.runInTransaction {
-            // isDefault 归一化：先清空现有默认，再让导入项中第一条 isDefault=true 生效。
-            db.routeDao().clearAllDefaults()
-            val knownRoutes = ArrayList(db.routeDao().getAllRoutesSync())
-            var defaultAssigned = false
-
-            for ((name, origin, destination, isFavorite, isDefault, departureTimes) in parsed.routes) {
-                val wantsDefault = isDefault && !defaultAssigned
-
-                val existing = findExistingRoute(
-                    knownRoutes,
-                    name,
-                    origin,
-                    destination,
-                )
-                val route: Route
-                if (existing == null) {
-                    route = Route()
-                    route.name = name
-                    route.origin = origin
-                    route.destination = destination
-                    route.isFavorite = isFavorite
-                    route.isDefault = wantsDefault
-                    route.id = db.routeDao().insert(route)
-                    knownRoutes.add(route)
-                } else {
-                    route = existing
-                    var changed = false
-                    if (isFavorite && !route.isFavorite) {
-                        route.isFavorite = true
-                        changed = true
-                    }
-                    if (wantsDefault && !route.isDefault) {
-                        route.isDefault = true
-                        changed = true
-                    }
-                    if (changed) {
-                        db.routeDao().update(route)
-                    }
-                }
-                if (wantsDefault) {
-                    defaultAssigned = true
-                }
-
-                val existingTimes = HashSet<String>()
-                for (existingSchedule in db.scheduleDao().getSchedulesForRouteSync(route.id)) {
-                    existingTimes.add(existingSchedule.departureTime)
-                }
-                for (departureTime in departureTimes) {
-                    if (!existingTimes.add(departureTime)) {
-                        // 同一导入数据内重复、或数据库已存在该时间：跳过，保证幂等。
-                        continue
-                    }
-                    val schedule = Schedule()
-                    schedule.routeId = route.id
-                    schedule.departureTime = departureTime
-                    db.scheduleDao().insert(schedule)
-                }
-                stats[0] += 1
-            }
-        }
-        return stats
-    }
-
-    private fun findExistingRoute(
-        routes: List<Route>,
-        name: String,
-        origin: String,
-        destination: String,
-    ): Route? {
-        for (route in routes) {
-            if (name == route.name && origin == route.origin && destination == route.destination) {
-                return route
-            }
-        }
-        return null
     }
 
     private fun showToast(message: String) {

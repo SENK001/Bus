@@ -22,8 +22,25 @@ object AppExecutors {
         }
     }
 
+    /**
+     * Single-threaded network executor, separate from disk IO so a slow vision-model request does
+     * not block Room writes, clipboard import/export, or widget refresh work.
+     */
+    private val networkIOExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "bus-network-io").apply {
+            uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { failedThread, error ->
+                Log.e(TAG, "Uncaught exception on ${failedThread.name}", error)
+            }
+        }
+    }
+
     @JvmStatic
     fun diskIO(runnable: Runnable) {
         diskIOExecutor.execute(runnable)
+    }
+
+    @JvmStatic
+    fun networkIO(runnable: Runnable) {
+        networkIOExecutor.execute(runnable)
     }
 }

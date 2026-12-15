@@ -29,15 +29,17 @@ import com.senk.bus.data.NextDeparture
 import com.senk.bus.data.entity.Schedule
 import com.senk.bus.ui.adapter.ScheduleAdapter
 import com.senk.bus.widget.BusWidgetProvider
-import kotlin.math.min
 
 class ScheduleListFragment : Fragment() {
 
     private var routeId: Long = 0L
     private var adapter: ScheduleAdapter? = null
     private var recyclerView: RecyclerView? = null
-    private var banner: TextView? = null
-    private var emptyView: TextView? = null
+    private var nextCard: View? = null
+    private var nextTimeView: TextView? = null
+    private var nextCountdownView: TextView? = null
+    private var emptyView: View? = null
+    private var scheduleCountView: TextView? = null
     private var handler: Handler? = null
     private var refreshRunnable: Runnable? = null
 
@@ -67,10 +69,16 @@ class ScheduleListFragment : Fragment() {
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         val recyclerView = view.findViewById<RecyclerView>(R.id.schedule_recycler_view)
         this.recyclerView = recyclerView
-        banner = view.findViewById(R.id.next_departure_banner)
-        emptyView = view.findViewById(R.id.tv_empty_schedules)
+        nextCard = view.findViewById(R.id.next_departure_card)
+        nextTimeView = view.findViewById(R.id.tv_next_departure_time)
+        nextCountdownView = view.findViewById(R.id.tv_next_departure_countdown)
+        emptyView = view.findViewById(R.id.empty_state_schedules)
+        scheduleCountView = view.findViewById(R.id.tv_schedule_count)
 
         toolbar.setNavigationOnClickListener { navigateBack() }
+        view.findViewById<View>(R.id.btn_empty_add_schedule).setOnClickListener {
+            queryParent()?.navigateToAddSchedule(routeId)
+        }
 
         toolbar.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
@@ -92,12 +100,6 @@ class ScheduleListFragment : Fragment() {
         recyclerView.adapter = adapter
 
         adapter.setOnScheduleClickListener { schedule -> showEditDialog(schedule) }
-
-        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                updateBannerStyle(recyclerView.computeVerticalScrollOffset())
-            }
-        })
 
         AppDatabase.getInstance(requireContext()).scheduleDao()
             .getSchedulesForRoute(routeId)
@@ -138,11 +140,13 @@ class ScheduleListFragment : Fragment() {
         val adapter = adapter ?: return
         val recyclerView = recyclerView ?: return
         val emptyView = emptyView ?: return
+        val scheduleCountView = scheduleCountView ?: return
         val now = NextDeparture.nowHHmm()
         val sorted = sortByProximity(schedules, now)
         val next = NextDeparture.find(now, sorted)
         adapter.setSchedules(sorted, next?.schedule?.id ?: -1L)
         updateBanner(next)
+        scheduleCountView.text = getString(R.string.schedule_count_format, sorted.size)
         val empty = sorted.isEmpty()
         emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         recyclerView.visibility = if (empty) View.GONE else View.VISIBLE
@@ -197,12 +201,18 @@ class ScheduleListFragment : Fragment() {
         }
 
         val tvSubtitle = dialogView.findViewById<TextView>(R.id.tv_subtitle)
+        val tvTimePreview = dialogView.findViewById<TextView>(R.id.tv_time_preview)
+        tvTimePreview.text = NextDeparture.format(
+            timePicker.getHour() * 60 + timePicker.getMinute(),
+        )
         tvSubtitle.text = departInText(
             NextDeparture.format(timePicker.getHour() * 60 + timePicker.getMinute()),
         )
 
         timePicker.setOnTimeChangedListener { hour, minute ->
-            tvSubtitle.text = departInText(NextDeparture.format(hour * 60 + minute))
+            val formatted = NextDeparture.format(hour * 60 + minute)
+            tvTimePreview.text = formatted
+            tvSubtitle.text = departInText(formatted)
         }
 
         val dialog = AlertDialog.Builder(requireContext())
@@ -326,18 +336,19 @@ class ScheduleListFragment : Fragment() {
     }
 
     private fun updateBanner(next: NextDeparture?) {
-        val banner = banner ?: return
+        val nextCard = nextCard ?: return
         if (next == null) {
-            banner.visibility = View.GONE
+            nextCard.visibility = View.GONE
             return
         }
+        nextCard.visibility = View.VISIBLE
+        nextTimeView?.text = next.time
         val remaining = remainingText(next.remainingMinutes)
         if (next.remainingMinutes == 0) {
-            banner.text = remaining
+            nextCountdownView?.text = remaining
         } else {
-            banner.text = getString(R.string.next_departure_format, remaining)
+            nextCountdownView?.text = getString(R.string.next_departure_format, remaining)
         }
-        banner.visibility = View.VISIBLE
     }
 
     private fun remainingText(remainingMinutes: Int): String {
@@ -368,29 +379,6 @@ class ScheduleListFragment : Fragment() {
             getString(R.string.depart_in_hm, hours, minutes)
         } else {
             getString(R.string.depart_in_m, minutes)
-        }
-    }
-
-    private fun updateBannerStyle(scrollY: Int) {
-        val banner = banner ?: return
-        val density = resources.displayMetrics.density
-        val maxPadding = MAX_PADDING_DP * density
-        val minPadding = MIN_PADDING_DP * density
-        val maxScroll = (100 * density).toInt()
-
-        val fraction = min(1f, scrollY / maxScroll.toFloat())
-        val padding = (maxPadding - fraction * (maxPadding - minPadding)).toInt()
-        val lp = banner.layoutParams as ViewGroup.MarginLayoutParams
-        lp.topMargin = padding
-        lp.bottomMargin = padding
-        banner.layoutParams = lp
-
-        if (fraction >= 1f) {
-            val extraScroll = scrollY - maxScroll
-            val fontFraction = min(1f, extraScroll / (100 * density))
-            banner.textSize = MAX_TEXT_SP - fontFraction * (MAX_TEXT_SP - MIN_TEXT_SP)
-        } else {
-            banner.textSize = MAX_TEXT_SP
         }
     }
 
@@ -439,10 +427,6 @@ class ScheduleListFragment : Fragment() {
 
         /** 车次列表/横幅的自动刷新周期：每分钟重算一次「下一班」。 */
         private const val REFRESH_INTERVAL = 60_000L
-        private const val MAX_PADDING_DP = 50
-        private const val MIN_PADDING_DP = 5
-        private const val MAX_TEXT_SP = 20f
-        private const val MIN_TEXT_SP = 14f
 
         @JvmStatic
         fun newInstance(routeId: Long, routeName: String?): ScheduleListFragment {

@@ -95,12 +95,31 @@ class RouteAdapter : RecyclerView.Adapter<RouteAdapter.ViewHolder>() {
             R.string.route_desc_format, route.origin, route.destination,
         )
 
+        val context = holder.itemView.context
+        val badges = ArrayList<String>(2)
+        if (route.isDefault) {
+            badges.add(context.getString(R.string.badge_default))
+        }
+        if (route.isFavorite) {
+            badges.add(context.getString(R.string.badge_favorite))
+        }
+        if (badges.isEmpty()) {
+            holder.tvBadges.visibility = View.GONE
+        } else {
+            holder.tvBadges.text = badges.joinToString(context.getString(R.string.badge_separator))
+            holder.tvBadges.visibility = View.VISIBLE
+        }
+
         val nextTime = nextTimes[route.id]
         if (nextTime != null) {
+            holder.tvNextLabel.visibility = View.VISIBLE
             holder.tvNextTime.text = nextTime
             holder.tvNextTime.visibility = View.VISIBLE
+            holder.tvNoSchedule.visibility = View.GONE
         } else {
+            holder.tvNextLabel.visibility = View.GONE
             holder.tvNextTime.visibility = View.GONE
+            holder.tvNoSchedule.visibility = View.VISIBLE
         }
 
         holder.itemView.setOnClickListener {
@@ -120,6 +139,9 @@ class RouteAdapter : RecyclerView.Adapter<RouteAdapter.ViewHolder>() {
     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val tvName: TextView = itemView.findViewById(R.id.tv_route_name)
         val tvDesc: TextView = itemView.findViewById(R.id.tv_route_desc)
+        val tvBadges: TextView = itemView.findViewById(R.id.tv_route_badges)
+        val tvNextLabel: TextView = itemView.findViewById(R.id.tv_next_label)
         val tvNextTime: TextView = itemView.findViewById(R.id.tv_next_time)
+        val tvNoSchedule: TextView = itemView.findViewById(R.id.tv_no_schedule)
     }
 }

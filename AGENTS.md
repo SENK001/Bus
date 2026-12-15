@@ -3,24 +3,25 @@
 Guidance for AI coding agents working in this repository. Read this before editing code.
 
 > Naming note: this file was previously `CLAUDE.md` and is now named `AGENTS.md` following the
-> cross-tool convention. Most agent tools auto-load `AGENTS.md`; any tool that only reads
+> multi-tool convention. Most agent tools auto-load `AGENTS.md`; any tool that only reads
 > `CLAUDE.md` needs an explicit pointer (symlink/copy or a one-line `CLAUDE.md` reference).
 
 ## Project Snapshot
 
 Android bus/shuttle schedule app ("班车查询", package `com.senk.bus`). Single-module Gradle
 project (`:app`). It lists routes, manages departure times, shows the next departure, supports
-clipboard import/export, and ships a home-screen widget. The UI is Simplified Chinese only.
+clipboard import/export, imports routes from timetable screenshots with an OpenAI-compatible
+multimodal model, and ships a home-screen widget. The UI is Simplified Chinese only.
 
-| Item | Value |
-| --- | --- |
-| Min / target / compile SDK | 29 / 36 / 36 |
-| Gradle / AGP | 9.4.1 (wrapper) / 9.0.0 |
-| Gradle JVM | JDK 17 (`JAVA_HOME`); Kotlin/Java bytecode target 11 |
-| Kotlin | All production/test code is Kotlin; compiled by AGP 9 built-in Kotlin 2.2.10, Room via KSP 2.2.10-2.0.2 |
-| Dependencies | Room 2.8.4, Material 1.13.0, AppCompat 1.7.1, Fragment 1.8.9, LiveData 2.10.0, WheelPicker (JitPack) |
-| Package | `com.senk.bus` |
-| Version | `versionCode = 100000`, `versionName = "1.0.0"` (static; bumped only for releases) |
+| Item                       | Value                                                                                                                                              |
+|----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| Min / target / compile SDK | 29 / 36 / 36                                                                                                                                       |
+| Gradle / AGP               | 9.4.1 (wrapper) / 9.0.0                                                                                                                            |
+| Gradle JVM                 | JDK 17 (`JAVA_HOME`); Kotlin/Java bytecode target 11                                                                                               |
+| Kotlin                     | All production/test code is Kotlin; compiled by AGP 9 built-in Kotlin 2.2.10, Room via KSP 2.2.10-2.0.2                                            |
+| Dependencies               | Room 2.8.4, Material 1.13.0, AppCompat 1.7.1, Fragment 1.8.9, LiveData 2.10.0, WheelPicker (JitPack), kotlinx-serialization-core 1.8.1 (alignment) |
+| Package                    | `com.senk.bus`                                                                                                                                     |
+| Version                    | `versionCode = 100100`, `versionName = "1.1.0"` (static; bumped only for releases)                                                                 |
 
 ## Repository Layout
 
@@ -31,7 +32,7 @@ AGENTS.md                 this file (agent guidance)
 LICENSE                   MIT
 app/                      application module
   src/main/java/…         Kotlin sources (production code + Room entities)
-  src/test/java/…         JVM unit tests (NextDepartureTest, RouteTransferTest)
+  src/test/java/…         JVM unit tests (NextDeparture, RouteTransfer, AI settings/protocol)
   src/androidTest/…       Room DAO + migration instrumented tests
   build.gradle            SDK levels, signing config, dependencies
 build.gradle              AGP version
@@ -46,7 +47,7 @@ settings.gradle           repositories (JitPack for WheelPicker)
 ```bash
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease        # unsigned unless RELEASE_* env vars are provided
-./gradlew test                   # JVM unit tests (NextDepartureTest, RouteTransferTest)
+./gradlew test                   # JVM unit tests (NextDeparture, RouteTransfer, AI settings/protocol)
 ./gradlew lintDebug              # Android lint
 ./gradlew connectedAndroidTest   # instrumented tests (device/emulator required)
 ```
@@ -67,8 +68,9 @@ settings.gradle           repositories (JitPack for WheelPicker)
 
 ## Architecture
 
-Single-Activity + manually managed child fragments. **No** ViewModel, no DI (Hilt/Dagger), no
-Navigation Component. All production and test code is Kotlin (`.kt`); the module has no Java sources.
+Single-Activity + manually managed child fragments. `AddEditRouteViewModel` retains route form
+state; most other screens use Fragment-local state. No DI (Hilt/Dagger), no Navigation Component.
+All production and test code is Kotlin (`.kt`); the module has no Java sources.
 
 ```
 MainActivity (edge-to-edge, launchMode=singleTop)
@@ -76,7 +78,9 @@ MainActivity (edge-to-edge, launchMode=singleTop)
         ├── RouteListFragment
         ├── ScheduleListFragment
         ├── AddEditRouteFragment
-        └── AddEditScheduleFragment   (add only; edits happen in the list dialog)
+        ├── AddEditScheduleFragment   (add only; edits happen in the list dialog)
+        ├── AiImportFragment          (screenshot picker → parse → preview → confirmed import)
+        └── SettingsFragment          (OpenAI-compatible endpoint/model/API key)
 
 BusWidgetProvider (AppWidgetProvider) + BusWidgetService (RemoteViewsService)
 ```
@@ -86,13 +90,22 @@ BusWidgetProvider (AppWidgetProvider) + BusWidgetService (RemoteViewsService)
 ```
 com.senk.bus
 ├── MainActivity.kt
+├── ai/
+│   ├── AiSettings.kt             pure endpoint/model/key validation + endpoint resolution
+│   ├── AiSettingsStore.kt        app-private prefs; API key encrypted with ApiKeyCipher
+│   ├── ApiKeyCipher.kt           Android Keystore AES-256-GCM (device-bound key)
+│   ├── AiClient.kt               HTTPS Chat Completions request (run on networkIO)
+│   ├── AiScreenshotProtocol.kt   pure request payload + response/route/time parsing
+│   ├── ScreenshotEncoder.kt      picker URI → original or resized JPEG data URL
+│   └── AiException.kt            typed errors mapped to Chinese strings by the UI
 ├── data/
 │   ├── AppDatabase.kt      Room singleton ("bus_database", version 2, exportSchema = true)
-│   ├── AppExecutors.kt     single-thread disk IO ("bus-disk-io")
+│   ├── AppExecutors.kt     single-thread disk IO ("bus-disk-io") + network IO ("bus-network-io")
 │   ├── NextDeparture.kt    pure-Kotlin HH:mm helpers (unit tested)
+│   ├── RouteImporter.kt    shared transactional route/schedule merge (clipboard + AI)
 │   ├── dao/                  RouteDao, ScheduleDao
 │   └── entity/               Route.kt, Schedule.kt (Kotlin)
-├── ui/                       fragments, WheelTimePicker, adapters
+├── ui/                       fragments (incl. AiImportFragment, SettingsFragment), WheelTimePicker, adapters
 └── widget/                   BusWidgetProvider, BusWidgetService
 ```
 
@@ -109,9 +122,13 @@ com.senk.bus
 ## Hard Rules (common sources of bugs)
 
 ### Threading & lifecycle
+
 - Never call `requireContext()`, `requireActivity()`, `getString()` or touch views from an
   `AppExecutors.diskIO(...)` task. Capture `final Context appContext = requireContext()
   .getApplicationContext()` and any strings/data on the main thread first.
+- Use `AppExecutors.networkIO(...)` for AI HTTP/image work; never run a network request on
+  `diskIO` (it would block Room writes and widget refreshes) or the main thread. `diskIO` remains
+  the executor for Room and settings storage.
 - Return to the UI with `runOnUiThread`/`view.post` and guard with `isAdded()`/`getView() != null`
   before touching views. The executor logs uncaught exceptions but a crash there means a lost
   operation — handle expected failures explicitly.
@@ -120,6 +137,7 @@ com.senk.bus
   dialogs are not `DialogFragment`s (known limitation).
 
 ### Next departure
+
 - Every "next departure" computation must go through `com.senk.bus.data.NextDeparture`; never
   re-implement HH:mm math or compare time strings.
 - `NextDeparture.isValid` is strict `HH:mm`; invalid input returns `-1` from `parseMinutes` /
@@ -130,6 +148,7 @@ com.senk.bus
   depend on that ordering.
 
 ### Navigation
+
 - `QueryFragment` owns navigation: `navigateToXxx(...)` methods, 500 ms debounce, child back stack.
 - Back handling uses `popBackStackImmediate()` after checking `isStateSaved()`. Do not add async
   `commit()` + immediate `popBackStack()` pairs.
@@ -137,6 +156,7 @@ com.senk.bus
   validated against the database (`routeId` must still exist) before navigating.
 
 ### Import / Export
+
 - Export: `Base64.NO_WRAP` of JSON `{"version":2,"routes":[{name,origin,destination,isFavorite,
   isDefault,schedules:[{departureTime}]}]}`.
 - Import: tolerate `Base64.DEFAULT`, read the clipboard defensively, validate fields and strict
@@ -145,8 +165,32 @@ com.senk.bus
   departure times (idempotent), keep at most one `isDefault = true`, and report imported/skipped
   counts. The `version` field is written for forward compatibility but is not enforced on import.
 - Clipboard work must not run on the main thread beyond the initial text read.
+- Import persistence is shared via `data/RouteImporter.kt`. Clipboard import passes
+  `replaceDefaults = true` (clear defaults, first imported default wins); AI import passes
+  `replaceDefaults = false` because AI results never carry favorite/default flags and must not clear
+  an existing default route.
+
+### AI screenshot import
+
+- Settings validation, endpoint resolution and the request/response protocol are pure Kotlin in
+  `ai/AiSettings.kt` and `ai/AiScreenshotProtocol.kt`; keep them free of Android imports and add JVM
+  tests there. Only `AiClient`, `ScreenshotEncoder`, `ApiKeyCipher` and `AiSettingsStore` use
+  Android APIs.
+- Endpoint URLs must be `https://`, have a host, and have no query/fragment. Do not weaken this to
+  allow cleartext HTTP or send keys over HTTP. `response_format` and `temperature` are deliberately
+  omitted from the request for provider compatibility; do not add them without a fallback plan.
+  HTTP redirects are disabled so the Bearer token is not forwarded to another target.
+- The API key is stored only as Keystore-encrypted ciphertext by `AiSettingsStore`; never put it in
+  plain SharedPreferences, logs, toasts, request previews or docs. No logging of Authorization
+  headers, base64 screenshots or full provider responses.
+- AI response times are normalized by `AiScreenshotProtocol` (not `NextDeparture`, which stays
+  strict `HH:mm`); invalid entries must be counted as skipped. AI results may only be written after
+  the user sees the preview and taps the import button; never auto-import on response.
+- AI import uses `RouteImporter.import(..., replaceDefaults = false)` and notifies the widget after
+  the transaction. Screenshot/HTTP work runs on `networkIO`; the Room transaction runs on `diskIO`.
 
 ### Widget
+
 - `BusWidgetProvider` renders a collection via `BusWidgetService`; only `RemoteViews`-supported
   views/attributes may be used (no custom views, data binding or `android:foreground` in widget
   layouts).
@@ -158,14 +202,18 @@ com.senk.bus
 - Widget colors must be explicit resources (`values/widget_colors.xml` +
   `values-night/widget_colors.xml`); widget-only strings go to `values/strings_widget.xml`.
 - Collection APIs (`setRemoteAdapter(Intent)`, `notifyAppWidgetViewDataChanged`) are deprecated but
-  intentionally kept; do not switch APIs casually without verifying widget behaviour on a device.
+  intentionally kept; do not switch APIs casually without verifying widget behavior on a device.
 
 ### UI resources
+
 - Prefer Material3 theme attributes (`?attr/colorOnSurface`, `?attr/colorSurface`,
   `?attr/colorOnSurfaceVariant`, `?attr/colorPrimary`, `?attr/colorError`). Do not hardcode colors
   in layouts; `NEXT` badge keeps white on its fixed green background by design.
 - Concrete non-theme colors go in `values/colors.xml` with a matching night value in
   `values-night/colors.xml`.
+- The app overrides Material color roles in `values/themes.xml` with the custom traffic-blue/teal
+  scheme. Add new role colors to both light and night color files. Use `app:tint` (not
+  `android:tint`) on `ImageView`s to avoid the AppCompat `UseAppTint` lint error.
 - Toolbars: `MaterialToolbar` with `?attr/homeAsUpIndicator` navigation icon and
   `app:navigationContentDescription="@string/navigate_back"`. Do not tint titles/navigation
   manually — theme defaults handle light/dark.
@@ -179,6 +227,7 @@ com.senk.bus
   qualifier is mandatory for `<adaptive-icon>`; `mipmap-anydpi` breaks AAPT linking.
 
 ### Language / build
+
 - All code is **Kotlin** (`*.kt`): production, JVM unit tests and instrumented tests. Do not add
   `.java` sources. Kotlin is compiled by AGP 9's built-in Kotlin support (2.2.10) — do not add the
   `kotlin-android` plugin or an explicit Kotlin stdlib dependency.
@@ -187,10 +236,14 @@ com.senk.bus
   `ksp 'androidx.room:room-compiler:2.8.4'`, KSP 2.2.10-2.0.2). Do not reintroduce
   `annotationProcessor` for Room.
 - Use idiomatic Kotlin (`val`/`var`, lambdas, `object :` for anonymous classes) while keeping
-  behaviour identical. Dispatch disk work with `AppExecutors.diskIO { ... }`.
+  behavior identical. Dispatch disk work with `AppExecutors.diskIO { ... }` and AI network/image
+  work with `AppExecutors.networkIO { ... }`.
 - Kotlin/Java bytecode target is 11 (matching `compileOptions`).
 - Use Gradle `=` assignments (`minSdk = 29`, `url = '...'`) — space-assignment syntax is removed in
   Gradle 10.
+- Keep the explicit `kotlinx-serialization-core:1.8.1` alignment until Room lifecycle dependencies
+  agree: Room 2.8.4 migration tooling needs 1.8.1 while lifecycle 2.10.0 brings 1.7.3, which
+  otherwise crashes `AppDatabaseMigrationTest` with `AbstractMethodError`.
 - `androidx.constraintlayout` was removed because no layout uses it; do not reintroduce it.
 - Do not change SDK levels, AGP/Gradle versions, or the version code/name in unrelated changes.
 
@@ -198,7 +251,7 @@ com.senk.bus
 
 - User-facing docs live in `README.md` (English, root) and `docs/README_CN.md` (Chinese).
   `AGENTS.md` is the agent guide; `LICENSE` is MIT. Keep `docs/` for documentation — do not add
-  ad-hoc markdown files at the repository root.
+  ad-hoc Markdown files at the repository root.
 - Temporary reports (audits, fix reports, one-off analyses) go to `.reports/`, which is git-ignored.
   Never commit files from `.reports/`, `.claude/`, `.idea/`, `.gradle/`, `.kotlin/`, `build/` or
   generated output.
@@ -212,10 +265,14 @@ com.senk.bus
 - `app/src/test/java/com/senk/bus/data/RouteTransferTest.kt` — JVM tests for the import/export
   codec. They rely on `org.json:json` (test-only dependency) because `android.jar`'s `org.json`
   stubs throw in JVM tests.
+- `app/src/test/java/com/senk/bus/ai/AiSettingsTest.kt` and `AiScreenshotProtocolTest.kt` — JVM
+  tests for settings validation/endpoint resolution, request payload shape, assistant text
+  extraction, code fences, field/time normalization, route merging and skipped-entry counting.
 - `app/src/androidTest/java/com/senk/bus/data/AppDatabaseDaoTest.kt` and
-  `AppDatabaseMigrationTest.kt` cover DAO constraints/defaults and the 1→2 migration. Migration
-  tests read the exported schema assets from `app/schemas/` (see `android.sourceSets.androidTest`
-  assets); keep `app/schemas/` committed and up to date when the schema changes.
+  `AppDatabaseMigrationTest.kt` cover DAO constraints/defaults and the 1→2 migration;
+  `RouteImporterTest.kt` covers default preservation and idempotent merging. Migration tests read
+  the exported schema assets from `app/schemas/` (see `android.sourceSets.androidTest` assets);
+  keep `app/schemas/` committed and up to date when the schema changes.
 - Prefer pure-Kotlin helpers (no Android imports) so logic stays unit-testable without Robolectric.
 
 ## Known Limitations (accepted, do not "fix" silently)
@@ -226,6 +283,10 @@ com.senk.bus
 - Room: schema export + migration tests are in place, and schedules enforce a per-route
   unique departure-time constraint.
 - Deprecated widget collection APIs; no per-widget configuration; inexact widget alarm.
+- AI import supports only OpenAI-compatible Chat Completions over HTTPS and requires a
+  user-supplied vision model/key. There is no local OCR fallback, streaming, retry UI or CI call to
+  a paid model; accuracy depends on the model and screenshot quality. UI-flow coverage for the AI
+  screen is limited.
 - Kotlin + KSP: KSP registers generated sources through the Kotlin source-set DSL, so
   `gradle.properties` keeps `android.disallowKotlinSourceSets=false` (experimental) until KSP
   supports AGP 9 built-in Kotlin natively.

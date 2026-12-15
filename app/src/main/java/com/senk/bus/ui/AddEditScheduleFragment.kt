@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -60,10 +61,15 @@ class AddEditScheduleFragment : Fragment() {
             view.findViewById(R.id.wheel_minute),
             requireContext(),
         )
+        val tvTimePreview = view.findViewById<TextView>(R.id.tv_time_preview)
 
         val now = LocalDateTime.now()
         timePicker.setTime(now.hour, now.minute)
-        timePicker.setOnTimeChangedListener { _, _ -> timePickerTouched = true }
+        tvTimePreview.text = timePicker.getFormattedTime()
+        timePicker.setOnTimeChangedListener { hour, minute ->
+            timePickerTouched = true
+            tvTimePreview.text = NextDeparture.format(hour * 60 + minute)
+        }
 
         if (isEdit) {
             val appContext: Context = requireContext().applicationContext
@@ -89,6 +95,7 @@ class AddEditScheduleFragment : Fragment() {
                         return@runOnUiThread
                     }
                     timePicker.setTime(hour, minute)
+                    tvTimePreview.text = NextDeparture.format(hour * 60 + minute)
                 }
             }
         }

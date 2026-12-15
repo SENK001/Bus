@@ -72,6 +72,14 @@ class QueryFragment : Fragment() {
         navigateTo(AddEditScheduleFragment.newInstance(routeId, scheduleId))
     }
 
+    fun navigateToAiImport() {
+        navigateTo(AiImportFragment())
+    }
+
+    fun navigateToSettings() {
+        navigateTo(SettingsFragment())
+    }
+
     /**
      * 统一的子页面导航入口：500ms 时间戳防抖，避免快速双击/连点把同一个页面压栈两次。
      */

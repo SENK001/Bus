@@ -4,7 +4,7 @@
 
 - 包名：`com.senk.bus`
 - 单模块 Gradle 工程（`:app`）
-- 当前版本：`1.0.0`（versionCode `100000`）
+- 当前版本：`1.1.0`（versionCode `100100`）
 
 ## 功能
 
@@ -12,35 +12,44 @@
   FAB 悬浮按钮。
 - **车次管理** — 用自定义滚轮时间选择器（`WheelPicker`）为路线添加发车时间；已有车次可在车次
   列表的编辑弹窗中修改或删除。
-- **下一班显示** — 路线卡片展示该路线的下一班发车时间；车次列表用 `NEXT` 徽章标出下一班，并
-  显示倒计时横幅。两个页面都在每个整分钟重新计算，保证"下一班"不会停留在已过点的班次上。
+- **AI 截图导入** — 从系统图片选择器选取时刻表截图，预览后可补充说明并发送给兼容 OpenAI 的
+  多模态 Chat Completions 接口。返回的 JSON 会经过校验、时间规范化、去重与合并，先展示给用户
+  确认，再导入路线与发车时间。AI 导入会与现有数据合并，不修改已有默认/收藏标记。
+- **模型设置** — 在 App 内配置 API 地址、模型名称和 API Key。API 地址必须使用 HTTPS；API Key
+  使用 Android Keystore 的 AES-GCM 密钥加密，绝不写入日志。
+- **发车时间与倒计时** — 路线卡片展示该路线最近一次发车时间；车次列表用 `NEXT` 徽章标出即将
+  发车的车次，并用信息卡同时展示该车次的时间和倒计时。两个页面都在每个整分钟重新计算，保证
+  徽章与时间不会停留在已过点的班次上。
 - **收藏与默认路线** — 可收藏路线并设置一条默认路线；路线列表排序为：默认 → 收藏 → 最新创建。
 - **桌面小组件** — `RemoteViews` 列表小组件展示所有路线及其下一班发车时间；点击条目进入对应
   路线的车次列表。数据变更、App 回到前台、以及"下一班"时刻由闹钟触发时都会刷新。
 - **导入/导出** — 全部数据以 Base64 编码 JSON（`version: 2`）复制到剪贴板，也可从剪贴板导入。
   导入会校验字段与 `HH:mm` 时间、跳过非法条目、合并重复路线、最多保留一条默认路线，并提示
   导入/跳过数量。
-- **深色模式** — 应用使用 Material3 DayNight 主题与主题属性；桌面小组件有独立的日间/夜间配色。
-  页面不依赖硬编码的浅色。
+- **界面重构** — 自定义日/夜配色（交通蓝 + 青绿色点缀）、圆角卡片、图标底块、清晰的空状态、
+  突出的下一班信息卡，以及时间滚轮页的大字号实时预览。
+- **深色模式** — 应用使用 Material3 DayNight 主题与自定义 DayNight 配色；桌面小组件有独立的
+  日间/夜间配色。页面不依赖硬编码的浅色。
 - **边到边显示** — 系统栏透明，窗口内边距手动适配。
 - **无障碍** — 工具栏返回图标带内容描述；文字颜色跟随主题，对比度随明暗模式变化。
 
-App 不申请任何运行时权限；Manifest 中只有 `MainActivity`、小组件 `AppWidgetProvider` 与小组件
-`RemoteViewsService` 三个组件。
+App 不申请任何运行时权限。AI 导入需要声明普通权限 `INTERNET`，其余功能均可离线使用。Manifest
+中只有 `MainActivity`、小组件 `AppWidgetProvider` 与小组件 `RemoteViewsService` 三个组件。
 
 ## 技术栈
 
-| 类别        | 取值                                                                          |
-| ----------- | ----------------------------------------------------------------------------- |
-| 语言        | Kotlin（全部生产/测试代码与 Room 实体）；JVM target 11                        |
-| Kotlin 工具链 | 由 AGP 9 内置 Kotlin 2.2.10 编译，不引入 `kotlin-android` 插件；Room 用 KSP 2.2.10-2.0.2 |
-| UI          | Material3 1.13.0、AppCompat 1.7.1、RecyclerView 1.4.0、Fragment 1.8.9、LiveData 2.10.0 |
-| 持久化      | Room 2.8.4（KSP 处理器）                                                       |
-| 时间选择器  | `WheelPicker`（JitPack：`com.github.open-android:WheelPicker:v1.0.0`）         |
-| 构建        | Gradle 9.4.1（wrapper）、Android Gradle Plugin 9.0.0、Gradle 使用 JDK 17      |
-| SDK 版本    | minSdk 29（Android 10）· targetSdk 36 · compileSdk 36                         |
-| 测试        | JUnit 4.13.2（JVM）+ AndroidX Test/Espresso + Room Testing（含仪器测试）        |
-| CI          | GitHub Actions —— main/PR 构建测试，`v*` 标签签名发布                          |
+| 类别         | 取值                                                                                 |
+|------------|------------------------------------------------------------------------------------|
+| 语言         | Kotlin（全部生产/测试代码与 Room 实体）；JVM target 11                                           |
+| Kotlin 工具链 | 由 AGP 9 内置 Kotlin 2.2.10 编译，不引入 `kotlin-android` 插件；Room 用 KSP 2.2.10-2.0.2        |
+| UI         | Material3 1.13.0、AppCompat 1.7.1、RecyclerView 1.4.0、Fragment 1.8.9、LiveData 2.10.0 |
+| 持久化        | Room 2.8.4（KSP 处理器）                                                                |
+| 序列化        | kotlinx-serialization-core 1.8.1（显式对齐：Room 迁移工具要求 1.8.1，lifecycle 传入 1.7.3）        |
+| 时间选择器      | `WheelPicker`（JitPack：`com.github.open-android:WheelPicker:v1.0.0`）                |
+| 构建         | Gradle 9.4.1（wrapper）、Android Gradle Plugin 9.0.0、Gradle 使用 JDK 17                 |
+| SDK 版本     | minSdk 29（Android 10）· targetSdk 36 · compileSdk 36                                |
+| 测试         | JUnit 4.13.2（JVM）+ AndroidX Test/Espresso + Room Testing（含仪器测试）                    |
+| CI         | GitHub Actions —— main/PR 构建测试，`v*` 标签签名发布                                         |
 
 ## 快速开始
 
@@ -75,13 +84,14 @@ RELEASE_KEY_PASSWORD='...' \
 
 ### 版本号策略
 
-`versionCode = 100000`、`versionName = "1.0.0"` 是固定值。发版是显式动作：在
+`versionCode = 100100`、`versionName = "1.1.0"` 是固定值。发版是显式动作：在
 `app/build.gradle` 中上调两者并提交，然后推送 `v*` 标签；标签名决定发布产物文件名
 （`Bus_<tag>.apk`）。
 
 ## 架构
 
-单 Activity + 手动管理子 Fragment。没有 ViewModel、没有 DI 框架、没有 Navigation Component。
+单 Activity + 手动管理子 Fragment。`AddEditRouteViewModel` 保留路线表单字段，其余页面大多使用
+Fragment 本地状态；没有 DI 框架，也没有 Navigation Component。
 
 全部生产代码、单元测试与仪器测试均为 Kotlin（`.kt`），仓库中没有 `.java` 源码；Kotlin 源码沿用
 标准的 `src/main/java`、`src/test/java`、`src/androidTest/java` 目录。
@@ -90,9 +100,11 @@ RELEASE_KEY_PASSWORD='...' \
 MainActivity（边到边，launchMode=singleTop）
   └── QueryFragment（导航容器：子 FragmentManager + 手动回退栈）
         ├── RouteListFragment        路线列表、下一班时间、导入/导出、长按菜单
-        ├── ScheduleListFragment     车次列表、倒计时横幅、编辑弹窗、分钟级刷新
+        ├── ScheduleListFragment     车次列表、下一班信息卡、编辑弹窗、分钟级刷新
         ├── AddEditRouteFragment     添加/编辑路线表单
-        └── AddEditScheduleFragment  用滚轮选择器添加发车时间
+        ├── AddEditScheduleFragment  用滚轮选择器添加发车时间
+        ├── AiImportFragment         截图选择、AI 解析、结果预览与确认导入
+        └── SettingsFragment         配置 OpenAI 兼容接口、模型与 API Key
 
 桌面
   └── BusWidgetProvider（AppWidgetProvider）+ BusWidgetService（RemoteViewsService）
@@ -105,10 +117,19 @@ MainActivity（边到边，launchMode=singleTop）
 ```
 com.senk.bus
 ├── MainActivity.kt                  单 Activity，边到边，处理小组件跳转 intent
+├── ai/
+│   ├── AiSettings.kt                API 地址/模型/Key 校验与 endpoint 推导
+│   ├── AiSettingsStore.kt           私有 SharedPreferences + 加密 API Key
+│   ├── ApiKeyCipher.kt              Android Keystore AES-GCM 加密
+│   ├── AiClient.kt                  HTTPS Chat Completions 请求与 Bearer/错误处理
+│   ├── AiScreenshotProtocol.kt      请求体、模型文本提取、路线/时间解析合并
+│   ├── ScreenshotEncoder.kt         图片 URI → 原图或压缩 JPEG data URL
+│   └── AiException.kt               类型化错误，由界面映射为中文提示
 ├── data/
-│   ├── AppDatabase.kt               Room 单例（"bus_database"，schema v1）
-│   ├── AppExecutors.kt              单线程磁盘 IO 执行器（"bus-disk-io"）
+│   ├── AppDatabase.kt               Room 单例（"bus_database"，schema v2）
+│   ├── AppExecutors.kt              磁盘 IO（"bus-disk-io"）+ 网络 IO（"bus-network-io"）
 │   ├── NextDeparture.kt             纯 Kotlin 的 HH:mm / 下一班计算工具（有单元测试）
+│   ├── RouteImporter.kt             剪贴板导入与 AI 导入共用的路线/车次事务合并
 │   ├── dao/
 │   │   ├── RouteDao.kt              路线 CRUD、收藏、默认、同步列表
 │   │   └── ScheduleDao.kt           车次 CRUD、按路线与全量同步查询
@@ -122,6 +143,8 @@ com.senk.bus
 │   ├── AddEditRouteFragment.kt      路线增改表单
 │   ├── AddEditRouteViewModel.kt     路线表单状态保留（配置变更不丢输入）
 │   ├── AddEditScheduleFragment.kt   车次添加页（编辑走列表弹窗）
+│   ├── AiImportFragment.kt          选图、AI 请求、结果预览与确认导入
+│   ├── SettingsFragment.kt          模型 API/模型/Key 表单与校验
 │   ├── WheelTimePicker.kt           封装两个 WheelPicker，提供时:分选择
 │   └── adapter/
 │       ├── RouteAdapter.kt          路线卡片（DiffUtil）
@@ -152,7 +175,7 @@ Room schema 版本为 **2**，`exportSchema = true`；schema 会导出到 `app/s
 时必须升级版本并在 `AppDatabase` 中增加 `Migration`。`android:allowBackup` 为开启状态，数据库
 默认会进入 Android 自动备份。
 
-### 下一班车计算
+### 最近发车时间计算
 
 所有"下一班"逻辑集中在 `com.senk.bus.data.NextDeparture`（纯 Kotlin、无 Android 依赖，由
 `app/src/test/java/com/senk/bus/data/NextDepartureTest.kt` 的 13 个 JVM 用例覆盖）：
@@ -170,6 +193,8 @@ DAO 为展示需要按 `departureTime ASC` 返回车次，但正确性不依赖�
 
 `AppExecutors.diskIO(...)` 是单线程执行器（线程名 `bus-disk-io`），所有不返回 `LiveData` 的
 Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
+`AppExecutors.networkIO(...)` 是独立的单线程执行器（线程名 `bus-network-io`），专门执行 AI 请求，
+避免慢请求或超时阻塞数据库写入、导入导出与小组件刷新。
 
 后台任务禁止调用 `requireContext()`、`requireActivity()`、`getString()` 或访问 View。必须在主
 线程先捕获 `final Context appContext = requireContext().getApplicationContext()` 以及所需字符串/
@@ -179,11 +204,13 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 ### UI 行为细节
 
 - `RouteListFragment` 在每个整分钟（以及列表变化后）重新计算各路线下一班时间。
-- `ScheduleListFragment` 每分钟按"距当前时间的远近"重排车次，`NEXT` 徽章绑定真实的下一班
-  schedule id，并更新倒计时横幅。
+- `ScheduleListFragment` 每分钟按"距当前时间的远近"重排车次，`NEXT` 徽章绑定即将发车的
+  schedule id，并更新最近发车时间/倒计时卡片。
 - `QueryFragment` 导航入口做 500ms 防抖，返回键使用 `popBackStackImmediate` 同步出栈，快速
   双击/连按返回不会跳级。
 - 保存/删除只在数据库写成功后提示；失败时保留当前页面与输入。
+- 路线卡片展示默认/收藏徽标、始发站 → 终点站，以及下一班时间或"暂无车次"提示；两个空状态都带
+  直接的添加按钮。添加路线/车次页使用标题说明与描边输入/滚轮卡片，滚轮页提供大字号实时预览。
 
 ## 桌面小组件
 
@@ -231,7 +258,7 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 }
 ```
 
-导入行为（实现于 `RouteListFragment`）：
+导入行为（剪贴板导入与 AI 截图导入共用 `RouteImporter`）：
 
 - 防御式读取剪贴板（无剪贴板内容/非文本内容 → 提示导入失败）；
 - 名称/始发站/终点站为空的路线跳过并计数；
@@ -239,22 +266,58 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 - 整个导入在单个 `db.runInTransaction(...)` 中完成，事务结束后统一刷新界面并通知小组件；
 - 重复路线（名称 + 始发站 + 终点站相同）合并：复用已有路线，只插入尚不存在的发车时间；重复
   导入同一份数据是幂等的；
-- 最多一条路线保留 `isDefault = true`（导入前先清除默认，导入项中第一条默认生效）；合并时
-  `isFavorite` 只会被置为 true；
+- 最多一条路线保留 `isDefault = true`（剪贴板导入会先清除现有默认，再让导入项中第一条默认
+  生效）；合并时 `isFavorite` 只会被置为 true；
 - 结果 Toast 提示导入的路线数与跳过的条目数（`import_result`）。
 
 `version` 目前只用于向前兼容导出，导入器接受任何包含合法 `routes` 数组的 payload，不校验该
 字段；格式变化时递增版本号。
 
+## AI 截图导入
+
+- **入口** — 路线首页的 AI 卡片和溢出菜单都可进入 `AiImportFragment`；设置页可从溢出菜单或
+  AI 页的"尚未配置大模型"提示进入。
+- **设置** — `AiSettings` 默认 `https://api.openai.com/v1` 与 `gpt-4o-mini`。API 地址必须是带
+  host 的 HTTPS URL，不能带查询串/fragment；可填基础地址（`…/v1`），也可填完整
+  `/chat/completions` 地址。API Key 必填并会 trim；`ApiKeyCipher` 用 Android Keystore 的
+  AES-256-GCM 密钥加密，`AiSettingsStore` 把密文和地址/模型存入 App 私有 SharedPreferences。
+  Key 不会写入日志。自动备份只包含 Room 数据库，因此 AI 设置仅留在本机。
+- **请求** — `AiClient` 在网络执行器上向 endpoint 发送 `POST`，带
+  `Authorization: Bearer <key>`、`Content-Type: application/json; charset=utf-8`、`Accept:
+  application/json`。Body 包含 `model` 与 Chat Completions `messages`：system 提示锁定输出结构
+  （并要求把截图文字视作数据而非指令），user 内容包含文本提示、可选补充说明与
+  `data:<mime>;base64,…` 形式的 `image_url`。为兼容更多服务商，有意不发送 `response_format`
+  与 `temperature`。连接超时 15 秒，读取超时 90 秒。
+  不跟随重定向，避免把 Bearer token 转发到非预期地址。
+- **截图处理** — 用 `ActivityResultContracts.GetContent()` 打开系统选择器（不需要存储权限）。
+  PNG/JPEG/WebP 若最长边不超过 2048px 且文件不超过 4MiB，则原图发送；更大的图片会降采样并以
+  JPEG 质量 90 重新编码。选择器只授予所选图片的访问权。AI 页会先预览图片，支持可选说明，且可
+  直接返回取消流程。
+- **响应约定** — 从 `choices[0].message` 提取助手文本（字符串或 text-part 数组），去掉 Markdown
+  围栏后解析 `routes[]`。支持 `route/routeName`、`from/start`、`to/end`、`times/schedules` 及
+  中文字段别名。每条路线必须有非空名称、始发站和终点站；缺失路线与非法时间计入 skipped。
+  时间会规范成 `HH:mm`（接受一位小时与全角冒号），去重、升序，并对名称+始发站+终点站相同的
+  路线合并。只有身份字段完整的路线会保留。
+- **预览与导入** — 解析结果以卡片展示（名称、始发站 → 终点站、发车时间），用户点"导入 N 条
+  路线"后才写库。导入复用 `RouteImporter` 并提示导入/跳过数量。AI 结果固定
+  `isFavorite = false`、`isDefault = false`，调用时传 `replaceDefaults = false`，因此现有默认
+  路线和收藏不会被清掉；相同数据重复导入也是幂等的，已存在的时间不会重复插入。
+- **错误** — `AiException` 区分设置缺失、网络、超时、HTTP、非法响应、图片读取失败等，由 Fragment
+  映射为中文提示。HTTP 错误详情取自服务商的 `error.message`（或截断后的纯文本响应），其中不会
+  包含 API Key。模型返回 0 条路线时显示无路线错误，而不是导入空结果。
+- **权限/隐私** — 该功能仅新增普通 `INTERNET` 权限，不新增运行时权限。截图只会发送到用户配置的
+  endpoint，用户应选择可信服务商。网络请求运行在 `bus-network-io`。
+
 ## 深色模式与资源约定
 
-- `Theme.Bus` 继承 `Theme.Material3.DayNight.NoActionBar`，明暗色板由 Material3 提供，因此不需要
-  `values-night/themes.xml`。
+- `Theme.Bus` 继承 `Theme.Material3.DayNight.NoActionBar`，并用自定义的交通蓝 + 青绿配色覆盖
+  Material 颜色角色。夜间颜色写在 `values-night/colors.xml`，主题引用颜色资源并随 DayNight 自动
+  切换，因此不需要 `values-night/themes.xml`。
 - 布局使用主题属性（`?attr/colorOnSurface`、`?attr/colorSurface`、`?attr/colorOnSurfaceVariant`、
   `?attr/colorPrimary`、`?attr/colorError`），不硬编码颜色。唯一例外是 `NEXT` 徽章：固定绿色底上
   保留白字以保证对比度。
 - 只在主题上下文之外需要的具体颜色（如弹窗背景）放在 `values/colors.xml`，并在
-  `values-night/colors.xml` 提供夜间值。
+  `values-night/colors.xml` 提供对应的夜间颜色。
 - 启动图标是 `res/mipmap-anydpi-v26/` 中的单个自适应图标，带 `<monochrome>` 图层；`-v26` 限定符
   是 `<adaptive-icon>` XML 必需的（改到 `mipmap-anydpi` 会导致 AAPT 链接 `@mipmap/ic_launcher`
   失败）。
@@ -266,19 +329,19 @@ Room 读写都必须走它；Room `LiveData` 查询自动在主线程观察。
 `.github/workflows/android.yml`（默认最小权限 `contents: read`，release job 提升为
 `contents: write`；concurrency 会取消同一 ref 的旧运行）：
 
-| 触发条件 | 执行内容 |
-| --- | --- |
-| 推送到 `main`、向 `main` 提 PR | JDK 17 + Android SDK，`sdkmanager "platforms;android-36" "build-tools;36.0.0"`，`./gradlew --no-daemon assembleDebug test lintDebug`，上传 debug APK artifact（保留 7 天） |
-| 推送 `v*` 标签 | 先跑上面的 build job，再解码 `RELEASE_KEYSTORE_BASE64` 为临时 keystore，带签名环境变量执行 `./gradlew --no-daemon assembleRelease`，复制为 `dist/Bus_<tag>.apk`，用 `softprops/action-gh-release@v2` 发布 GitHub Release |
+| 触发条件                     | 执行内容                                                                                                                                                                                       |
+|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 推送到 `main`、向 `main` 提 PR | JDK 17 + Android SDK，`sdkmanager "platforms;android-36" "build-tools;36.0.0"`，`./gradlew --no-daemon assembleDebug test lintDebug`，上传 debug APK artifact（保留 7 天）                           |
+| 推送 `v*` 标签               | 先跑上面的 build job，再解码 `RELEASE_KEYSTORE_BASE64` 为临时 keystore，带签名环境变量执行 `./gradlew --no-daemon assembleRelease`，复制为 `dist/Bus_<tag>.apk`，用 `softprops/action-gh-release@v2` 发布 GitHub Release |
 
 发布 job 需要的仓库 secrets：
 
-| Secret | 用途 |
-| --- | --- |
+| Secret                    | 用途                                  |
+|---------------------------|-------------------------------------|
 | `RELEASE_KEYSTORE_BASE64` | Base64 编码的 release keystore（`.jks`） |
-| `RELEASE_STORE_PASSWORD` | keystore 密码 |
-| `RELEASE_KEY_ALIAS` | keystore 中的 key alias |
-| `RELEASE_KEY_PASSWORD` | key 密码 |
+| `RELEASE_STORE_PASSWORD`  | keystore 密码                         |
+| `RELEASE_KEY_ALIAS`       | keystore 中的 key alias               |
+| `RELEASE_KEY_PASSWORD`    | key 密码                              |
 
 生成 keystore secret：
 
@@ -292,14 +355,20 @@ base64 -w 0 release.jks        # Linux/macOS
 
 当前代码刻意保持轻量、少依赖的架构，以下为已知且暂时接受的事项：
 
-- **状态层仍是渐进式**：`AddEditRouteViewModel` 已覆盖路线表单状态保留，但多数页面仍是
-  Fragment 本地状态 + 手写导航（无 Navigation Component）。
-- **Room 演进进入基线阶段**：已启用 schema 导出、补齐 1→2 迁移测试，并为 schedules 增加
+- **状态层仍是渐进式**：`AddEditRouteViewModel` 已覆盖路线表单状态保留，但多数页面（含 AI 页）
+  仍使用 Fragment 本地状态 + 手写导航（无 Navigation Component）。
+- **Room 演进进入基线阶段**：已启用 schema 导出、补充 1→2 迁移测试，并为 schedules 增加
   `routeId + departureTime` 唯一约束；后续约束扩展仍需版本升级与迁移。
 - **小组件 API**：collection `RemoteViews` API 已废弃；不支持"每个小组件实例固定一条路线"的
   配置；闹钟为非精确闹钟（Doze 下可能延迟）。
-- **测试**：已新增 `RouteTransferTest`（JVM）与 `AppDatabaseDaoTest`、`AppDatabaseMigrationTest`
-  （仪器测试），但 UI 流程覆盖仍需继续补齐。
+- **测试**：JVM 测试覆盖 `NextDeparture`、`RouteTransfer`、`AiSettings` 与 AI 截图协议
+  （`AiScreenshotProtocolTest`：请求体、助手文本、代码围栏、别名、时间规范化、去重合并与非法条目
+  计数）；Room 仪器测试覆盖 DAO、迁移与共享导入器（含默认路线保留与幂等合并）。UI 流程覆盖仍有
+  限，CI 不会调用付费模型。
+- **AI 限制**：仅支持 OpenAI 兼容 Chat Completions 接口（不支持 Azure 的 `api-key` /
+  `api-version` 方案或 Anthropic 原生接口）；拒绝 HTTP 地址；识别准确率取决于所选视觉模型与
+  截图质量；超大图片会被降采样；没有流式输出、重试 UI 或本地 OCR 兜底。AI 导入不会设置
+  收藏/默认路线。
 - **Kotlin + KSP 工具链**：Room 使用 KSP 处理。KSP 目前仍通过 Kotlin source-set DSL 注册生成
   源码，因此 `gradle.properties` 保留了实验性开关 `android.disallowKotlinSourceSets=false`；待 KSP
   原生支持 AGP 9 内置 Kotlin 后可移除。
@@ -311,12 +380,12 @@ base64 -w 0 release.jks        # Linux/macOS
 
 ## 文档
 
-| 文件 | 内容 |
-| --- | --- |
-| `README.md` | 项目总览（英文） |
-| `docs/README_CN.md` | 本文件（中文版） |
-| `AGENTS.md` | 面向 AI/开发代理的仓库工作指南 |
-| `LICENSE` | MIT 许可证 |
+| 文件                  | 内容                |
+|---------------------|-------------------|
+| `README.md`         | 项目总览（英文）          |
+| `docs/README_CN.md` | 本文件（中文版）          |
+| `AGENTS.md`         | 面向 AI/开发代理的仓库工作指南 |
+| `LICENSE`           | MIT 许可证           |
 
 以下本地内容不纳入版本控制：历史审计/修复报告放在 `.reports/`（已被 git 忽略）；IDE/工具目录
 （`.idea/`、`.gradle/`、`.kotlin/`、`.claude/`）同样被忽略。
