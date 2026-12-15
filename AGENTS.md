@@ -21,7 +21,7 @@ multimodal model, and ships a home-screen widget. The UI is Simplified Chinese o
 | Kotlin                     | All production/test code is Kotlin; compiled by AGP 9 built-in Kotlin 2.2.10, Room via KSP 2.2.10-2.0.2                                            |
 | Dependencies               | Room 2.8.4, Material 1.13.0, AppCompat 1.7.1, Fragment 1.8.9, LiveData 2.10.0, WheelPicker (JitPack), kotlinx-serialization-core 1.8.1 (alignment) |
 | Package                    | `com.senk.bus`                                                                                                                                     |
-| Version                    | `versionCode = 100100`, `versionName = "1.1.0"` (static; bumped only for releases)                                                                 |
+| Version                    | `versionCode = 100101`, `versionName = "1.1.1"` (static; bumped only for releases)                                                                 |
 
 ## Repository Layout
 

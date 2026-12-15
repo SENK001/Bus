@@ -4,7 +4,7 @@
 
 - 包名：`com.senk.bus`
 - 单模块 Gradle 工程（`:app`）
-- 当前版本：`1.1.0`（versionCode `100100`）
+- 当前版本：`1.1.1`（versionCode `100101`）
 
 ## 功能
 
@@ -84,7 +84,7 @@ RELEASE_KEY_PASSWORD='...' \
 
 ### 版本号策略
 
-`versionCode = 100100`、`versionName = "1.1.0"` 是固定值。发版是显式动作：在
+`versionCode = 100101`、`versionName = "1.1.1"` 是固定值。发版是显式动作：在
 `app/build.gradle` 中上调两者并提交，然后推送 `v*` 标签；标签名决定发布产物文件名
 （`Bus_<tag>.apk`）。
 

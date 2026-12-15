@@ -5,7 +5,7 @@ The UI is localized in Chinese (Simplified).
 
 - Package: `com.senk.bus`
 - Single-module Gradle project (`:app`)
-- Current app version: `1.1.0` (versionCode `100100`)
+- Current app version: `1.1.1` (versionCode `100101`)
 
 ## Features
 
@@ -95,7 +95,7 @@ RELEASE_KEY_PASSWORD='...' \
 
 ### Version strategy
 
-`versionCode = 100100` / `versionName = "1.1.0"` are intentionally static. A release is an explicit
+`versionCode = 100101` / `versionName = "1.1.1"` are intentionally static. A release is an explicit
 step: bump both values in `app/build.gradle`, commit, then push a `v*` tag. The tag name drives the
 published artifact name (`Bus_<tag>.apk`).
 
