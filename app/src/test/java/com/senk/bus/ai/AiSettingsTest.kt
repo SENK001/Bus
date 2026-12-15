@@ -9,10 +9,17 @@ class AiSettingsTest {
 
     @Test
     fun defaultSettings_requireOnlyApiKey() {
-        val errors = AiSettings().validationErrors()
+        val defaults = AiSettings()
+        val errors = defaults.validationErrors()
 
         assertEquals(listOf(AiSettingsError.API_KEY_REQUIRED), errors)
-        assertFalse(AiSettings().isComplete())
+        assertFalse(defaults.isComplete())
+        assertEquals("https://api.deepseek.com", defaults.baseUrl)
+        assertEquals("deepseek-flash", defaults.model)
+        assertEquals(
+            "https://api.deepseek.com/chat/completions",
+            defaults.endpoint(),
+        )
     }
 
     @Test

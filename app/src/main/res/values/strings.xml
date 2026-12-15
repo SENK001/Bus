@@ -72,9 +72,9 @@
     <string name="ai_settings_desc">使用兼容 OpenAI Chat Completions 的接口识别车次截图。API Key 仅保存在本机，并使用 Android Keystore 加密。</string>
     <string name="ai_settings_section">接口配置</string>
     <string name="ai_api_base_url_hint">API 地址</string>
-    <string name="ai_api_base_url_helper">以 https:// 开头，例如 https://api.openai.com/v1</string>
+    <string name="ai_api_base_url_helper">以 https:// 开头，例如 https://api.deepseek.com</string>
     <string name="ai_model_hint">模型名称</string>
-    <string name="ai_model_helper">需选择支持图片输入的多模态模型，例如 gpt-4o-mini</string>
+    <string name="ai_model_helper">需选择支持图片输入的多模态模型，例如 deepseek-flash</string>
     <string name="ai_api_key_hint">API Key</string>
     <string name="ai_api_key_helper">仅保存在本机，使用设备密钥加密，不进入自动备份或日志</string>
     <string name="ai_save_settings">保存设置</string>

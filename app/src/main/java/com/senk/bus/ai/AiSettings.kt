@@ -48,8 +48,8 @@ data class AiSettings(
     fun endpoint(): String = resolveEndpoint(normalized().baseUrl)
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
-        const val DEFAULT_MODEL = "gpt-4o-mini"
+        const val DEFAULT_BASE_URL = "https://api.deepseek.com"
+        const val DEFAULT_MODEL = "deepseek-flash"
 
         @JvmStatic
         fun resolveEndpoint(baseUrl: String): String {
